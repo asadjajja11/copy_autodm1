@@ -1,0 +1,203 @@
+import React, { useState, useEffect } from 'react';
+import './App.css';
+import LandingPage from './components/landing/LandingPage';
+import AuthModal from './components/auth/AuthModal';
+import EmailVerification from './components/auth/EmailVerification';
+import Dashboard from './components/dashboard/Dashboard';
+import LeadGeneration from './components/dashboard/LeadGeneration';
+import ProfileModal from './components/dashboard/ProfileModal';
+import PricingPage from './components/dashboard/PricingPage';
+import Sidebar from './components/dashboard/Sidebar';
+import { auth, db } from './lib/firebase';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+
+function App() {
+  const [currentView, setCurrentView] = useState('landing'); // 'landing', 'dashboard', 'email-verification'
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'lead-generation', 'profile'
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState('');
+
+  // Apply dark theme on mount
+  useEffect(() => {
+    document.documentElement.classList.add('dark');
+  }, []);
+
+  // Firebase auth state listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        // Check if email is verified
+        if (!firebaseUser.emailVerified && !firebaseUser.providerData.some(p => p.providerId === 'google.com')) {
+          setPendingVerificationEmail(firebaseUser.email);
+          setCurrentView('email-verification');
+          setUser(null);
+        } else {
+          // Create/update user document in Firestore
+          try {
+            await setDoc(doc(db, 'users', firebaseUser.uid), {
+              email: firebaseUser.email,
+              displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+              photoURL: firebaseUser.photoURL,
+              lastActive: serverTimestamp()
+            }, { merge: true });
+          } catch (error) {
+            console.error("Error updating user document:", error);
+          }
+
+          setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+            photoURL: firebaseUser.photoURL
+          });
+          setCurrentView('dashboard');
+        }
+      } else {
+        setUser(null);
+        setCurrentView('landing');
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const handleAuthClick = (mode) => {
+    setAuthMode(mode);
+    setShowAuthModal(true);
+  };
+
+  const handleAuthSuccess = (needsVerification = false, email = '') => {
+    if (needsVerification) {
+      setPendingVerificationEmail(email);
+      setCurrentView('email-verification');
+    }
+    setShowAuthModal(false);
+  };
+
+  const handleEmailVerified = () => {
+    // Firebase auth state listener will handle the user update
+    // Just refresh the current user
+    if (auth.currentUser) {
+      auth.currentUser.reload();
+    }
+  };
+
+
+  const handleUpgradePlan = () => {
+    setCurrentView('pricing');
+  };
+  
+  const handleBackToDashboard = () => {
+    setCurrentView('dashboard');
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Error signing out:", error);
+    }
+  };
+
+  const handleBackToSignup = () => {
+    setCurrentView('landing');
+    setAuthMode('signup');
+    setShowAuthModal(true);
+  };
+
+  const handleTabChange = (tab) => {
+    if (tab === 'profile') {
+      setShowProfileModal(true);
+    } else if (tab === 'pricing') {
+      setCurrentView('pricing'); // Go to the pricing page
+    } else {
+      setActiveTab(tab);
+    }
+  };
+
+  const renderMainContent = () => {
+    switch (activeTab) {
+      case 'dashboard':
+        return <Dashboard user={user} onSignOut={handleSignOut} />;
+      case 'lead-generation':
+        return <LeadGeneration />;
+      default:
+        return <Dashboard user={user} onSignOut={handleSignOut} />;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="App">
+      {currentView === 'landing' && (
+        <LandingPage onAuthClick={handleAuthClick} onPricingClick={handleUpgradePlan} />
+      )}
+
+      {currentView === 'email-verification' && (
+        <EmailVerification
+          email={pendingVerificationEmail}
+          onVerified={handleEmailVerified}
+          onBack={handleBackToSignup}
+        />
+      )}
+       {/* This new block will render the pricing page */}
+       {currentView === 'pricing' && (
+        <PricingPage onBack={handleBackToDashboard} />
+      )}
+
+      {currentView === 'dashboard' && (
+        <div className="min-h-screen bg-background flex">
+          <Sidebar
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            user={user}
+            onSignOut={handleSignOut}
+            onUpgradePlan={handleUpgradePlan}
+          />
+          <div className="flex-1 overflow-hidden">
+            {renderMainContent()}
+          </div>
+        </div>
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          isOpen={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+          initialMode={authMode}
+          onAuthSuccess={handleAuthSuccess}
+          onBackToHome={() => {
+            setShowAuthModal(false);
+            setCurrentView('landing');
+          }}
+        />
+      )}
+
+      {showProfileModal && (
+        <ProfileModal
+          user={user}
+          isOpen={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
