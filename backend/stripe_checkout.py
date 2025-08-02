@@ -7,9 +7,9 @@ from plan_limits import STRIPE_PRICE_IDS
 router = APIRouter()
 
 # Set Stripe API Key
-stripe.api_key = "sk_test_..."  # Use secret key here (keep safe)
+stripe.api_key = "sk_test_51RqxoqJqa8xPEqBMAKaEdbruNbEDaXUEfEwBO24ydlUdMakGawdumR1lvbS7TJSOX7k8UVqjpRgsEpTTyjz09t1O007tVwdcvN"  # Use secret key here (keep safe)
 
-@router.post("/create-checkout-session")
+@router.post("/billing/create-checkout-session")
 async def create_checkout_session(request: Request):
     data = await request.json()
     user_id = data.get("user_id")
@@ -20,8 +20,8 @@ async def create_checkout_session(request: Request):
 
     try:
         session = stripe.checkout.Session.create(
-            success_url="https://yourapp.com/success?session_id={CHECKOUT_SESSION_ID}",
-            cancel_url="https://yourapp.com/cancel",
+            success_url="http://localhost:5173//success?session_id={CHECKOUT_SESSION_ID}",
+            cancel_url="http://localhost:5173//cancel",
             payment_method_types=["card"],
             mode="subscription",
             line_items=[{

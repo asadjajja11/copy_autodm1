@@ -10,10 +10,10 @@ from plan_limits import get_plan_limits
 router = APIRouter()
 
 # Your Stripe secret key
-stripe.api_key = "sk_test_..."
+stripe.api_key = "sk_test_51RqxoqJqa8xPEqBMAKaEdbruNbEDaXUEfEwBO24ydlUdMakGawdumR1lvbS7TJSOX7k8UVqjpRgsEpTTyjz09t1O007tVwdcvN"
 
 # Your webhook secret (from Stripe dashboard)
-WEBHOOK_SECRET = "whsec_..."  # Keep this safe!
+WEBHOOK_SECRET = "whsec_f9c367732fa1e54a32e819fdec854b5622d5f77cfa0bc920b6d3a8635f55777c" 
 
 @router.post("/stripe/webhook")
 async def stripe_webhook(

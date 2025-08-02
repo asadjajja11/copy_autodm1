@@ -23,8 +23,8 @@ PLAN_LIMITS = {
 
 # plan_limits.py
 STRIPE_PRICE_IDS = {
-    "basic": "price_1XXbasic123",
-    "pro": "price_1XXpro456"
+    "basic": "price_1Rqz3LJqa8xPEqBMLU3lhujw",
+    "pro": "price_1Rqz3nJqa8xPEqBMx45nfMMm"
 }
 
 

@@ -54,9 +54,8 @@ app.include_router(campaign_router, prefix="/api", tags=["Campaigns"])
 app.include_router(instagram_router, prefix="/api", tags=["Instagram"])
 app.include_router(lead_scraper_router, prefix="/api", tags=["Leads"])
 app.mount("/static", StaticFiles(directory="static"), name="static")
-app.include_router(stripe_router)
-app.include_router(webhook_router)
-
+app.include_router(stripe_router, prefix="/api", tags=["Stripe"])
+app.include_router(webhook_router, prefix="/api", tags=["Stripe Webhook"])
 
 # --- Root Endpoint (for testing) ---
 @app.get("/")
