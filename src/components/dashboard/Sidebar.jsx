@@ -36,16 +36,19 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
     const plan = userPlan?.plan || 'free';
     switch (plan) {
       case 'basic':
-        return { name: 'Growth Plan', icon: Zap, color: 'text-blue-500' };
+        return { name: 'Basic', icon: Zap, color: 'text-blue-500', total_credits: 1000 };
       case 'pro':
-        return { name: 'Premium Plan', icon: Crown, color: 'text-purple-500' };
+        return { name: 'Premium', icon: Crown, color: 'text-purple-500', total_credits: 5000 };
       default:
-        return { name: 'Free Plan', icon: User, color: 'text-gray-500' };
+        return { name: 'Free', icon: User, color: 'text-gray-500', total_credits: 100 };
     }
   };
 
   const planInfo = getPlanInfo();
   const PlanIcon = planInfo.icon;
+
+  const creditsUsed = userPlan?.credits_used || 0; // Let's assume this field exists on userPlan
+  const totalCredits = planInfo.total_credits;
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -57,14 +60,14 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
   };
 
   const SidebarContent = ({ isMobile = false }) => (
-    <div className={`${isMobile ? 'w-full' : 'w-20'} bg-card border-r border-border flex flex-col ${isMobile ? 'p-6' : 'items-center py-6'} space-y-6`}>
+    <div className={`${isMobile ? 'w-full' : 'w-28'} bg-card border-r border-border flex flex-col ${isMobile ? 'p-6' : 'items-center py-6'} space-y-6`}>
       {/* User Avatar */}
-      <div className={`flex ${isMobile ? 'flex-row items-center space-x-4' : 'flex-col items-center'} space-y-2`}>
+      <div className={`flex ${isMobile ? 'flex-row items-center space-x-4' : 'flex-col items-center text-center'}`}>
         <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center overflow-hidden flex-shrink-0">
           {user?.photoURL ? (
-            <img 
-              src={user.photoURL} 
-              alt="Profile" 
+            <img
+              src={user.photoURL}
+              alt="Profile"
               className="w-full h-full object-cover"
             />
           ) : (
@@ -73,34 +76,23 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
             </span>
           )}
         </div>
-        {isMobile && (
-          <div className="flex-1">
-            <p className="font-semibold text-foreground">{user?.displayName || 'User'}</p>
-            <p className="text-sm text-muted-foreground">{user?.email}</p>
-          </div>
-        )}
+        <div className={isMobile ? 'flex-1' : 'mt-2'}>
+          <p className="font-semibold text-foreground text-sm">{user?.displayName || 'User'}</p>
+          {/* THIS LINE ADDS THE PLAN NAME DIRECTLY UNDERNEATH */}
+          <p className={`text-xs font-medium ${planInfo.color}`}>{planInfo.name}</p>
+        </div>
       </div>
 
+
       {/* Plan Info */}
-      <div className={`${isMobile ? 'w-full' : 'w-16'} bg-muted/50 rounded-xl p-3`}>
-        <div className={`flex ${isMobile ? 'flex-row items-center justify-between' : 'flex-col items-center'} space-y-1`}>
-          <div className={`flex ${isMobile ? 'flex-row items-center space-x-2' : 'flex-col items-center'}`}>
-            <PlanIcon className={`w-4 h-4 ${planInfo.color}`} />
-            {isMobile && (
-              <div>
-                <p className="text-sm font-medium">{planInfo.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {userPlan?.lead_credits || 0} lead credits
-                </p>
-              </div>
-            )}
+      <div className={`${isMobile ? 'w-full' : 'w-24'} bg-muted/50 rounded-xl p-2`}>
+        <div className={`flex items-center ${isMobile ? 'justify-between' : 'flex-col text-center space-y-1'}`}>
+
+          {/* This block handles the display for both mobile and desktop */}
+          <div className={`flex items-center ${isMobile ? 'space-x-3' : 'flex-col'}`}>
           </div>
-          {!isMobile && (
-            <div className="text-center">
-              <p className="text-xs font-medium text-muted-foreground">{userPlan?.lead_credits || 0}</p>
-              <p className="text-xs text-muted-foreground">credits</p>
-            </div>
-          )}
+
+          {/* Mobile upgrade button (unchanged) */}
           {isMobile && userPlan?.plan === 'free' && (
             <button
               onClick={onUpgradePlan}
@@ -112,24 +104,28 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
         </div>
       </div>
 
+      <div className="h-3" />
+      <div className="h-3" />
+
+
       {/* Navigation Items */}
       <div className={`flex ${isMobile ? 'flex-col space-y-2' : 'flex-col space-y-4'}`}>
         {menuItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          
+
           return (
             <button
               key={item.id}
               onClick={() => handleTabChange(item.id)}
               className={`
-                ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
-                transition-all duration-200
-                ${isActive 
-                  ? 'bg-primary text-primary-foreground shadow-lg' 
+            ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
+            transition-all duration-200
+            ${isActive
+                  ? 'bg-primary text-primary-foreground shadow-lg'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 }
-              `}
+          `}
               title={item.label}
             >
               <Icon className="w-5 h-5 flex-shrink-0" />
@@ -160,9 +156,9 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
         <button
           onClick={onSignOut}
           className={`
-            ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
-            text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200
-          `}
+        ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
+        text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200
+      `}
           title="Sign Out"
         >
           <LogOut className="w-5 h-5 flex-shrink-0" />
@@ -171,6 +167,7 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
       </div>
     </div>
   );
+
 
   return (
     <>
@@ -192,7 +189,7 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
       )}
 
       {/* Desktop Sidebar */}
-      <div className="hidden lg:block">
+      <div className="hidden lg:block w-28">
         <SidebarContent isMobile={false} />
       </div>
     </>
@@ -200,4 +197,3 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
 };
 
 export default Sidebar;
-

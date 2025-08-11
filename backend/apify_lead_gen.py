@@ -140,18 +140,30 @@ def long_running_scrape_task(job_id: str, search_query: str, search_limit: int, 
         print(error_message)
         update_job_status("failed", error_message, 100)
 
-# --- API Endpoints (No changes needed here) ---
+class ScrapeRequest(BaseModel):
+    search_query: str
+    search_limit: int
+    user_id: str
 
+
+# --- THIS IS THE CORRECTED ENDPOINT ---
 @router.post("/scrape-leads/start")
 def start_scrape_leads(
-    background_tasks: BackgroundTasks,
-    search_query: str = Query(..., alias="search_query"),
-    search_limit: int = Query(10, alias="search_limit"),
-    user_id: str = Query(...)
+    request: ScrapeRequest, # <-- This is now the ONLY source of data
+    background_tasks: BackgroundTasks
 ):
     job_id = str(uuid4())
     jobs[job_id] = {"status": "queued", "progress": 0, "message": "Job is queued.", "result": None}
-    background_tasks.add_task(long_running_scrape_task, job_id, search_query, search_limit, user_id)
+    
+    # Use the data from the request object, which comes from the body
+    background_tasks.add_task(
+        long_running_scrape_task, 
+        job_id, 
+        request.search_query, 
+        request.search_limit, 
+        request.user_id
+    )
+    
     return {"status": "success", "job_id": job_id}
 
 @router.get("/scrape-leads/status/{job_id}", response_model=Job)

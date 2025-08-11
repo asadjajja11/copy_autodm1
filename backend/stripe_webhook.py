@@ -50,7 +50,9 @@ async def stripe_webhook(
                 "dm_quota_used": 0,
                 "credits_used": 0,
                 "plan_started_at": firestore.SERVER_TIMESTAMP,
-                "campaign_limit": plan_limits.get("campaign_limit")
+                "campaign_limit": plan_limits.get("campaign_limit"),
+                "credits_per_month": plan_limits.get("credits_per_month"),
+                "dms_per_month": plan_limits.get("dms_per_month")
             })
             print(f"[STRIPE] Plan '{plan}' activated for user {user_id}")
         except Exception as e:

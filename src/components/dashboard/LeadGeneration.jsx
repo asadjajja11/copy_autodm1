@@ -21,7 +21,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 
-const LeadGeneration = () => {
+const LeadGeneration = ({ user }) => {
   const [searchParams, setSearchParams] = useState({
     category: '',
     numberOfLeads: 100
@@ -168,8 +168,17 @@ const LeadGeneration = () => {
     saveSearchHistory(updatedHistory);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/scrape-leads/start?search_query=${encodeURIComponent(searchParams.category)}&search_limit=${searchParams.numberOfLeads}`, {
-        method: 'POST'
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/scrape-leads/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        // All data, including user_id, is sent in the body
+        body: JSON.stringify({
+          search_query: searchParams.category,
+          search_limit: searchParams.numberOfLeads,
+          user_id: user.uid // <-- Sending the user_id from the frontend
+        }),
       });
 
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);

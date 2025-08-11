@@ -10,7 +10,7 @@ import PricingPage from './components/dashboard/PricingPage';
 import Sidebar from './components/dashboard/Sidebar';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 
 function App() {
   const [currentView, setCurrentView] = useState('landing'); // 'landing', 'dashboard', 'email-verification'
@@ -21,12 +21,49 @@ function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState('');
+  const [userPlan, setUserPlan] = useState(null);
 
   // Apply dark theme on mount
   useEffect(() => {
     document.documentElement.classList.add('dark');
   }, []);
+  // In App.jsx, after the first useEffect
 
+  // This new listener activates when a user logs in and fetches their plan data in real-time.
+  useEffect(() => {
+    // If there's no user, there's nothing to listen to.
+    if (!user) {
+      setUserPlan(null); // Clear plan data on logout
+      return;
+    }
+
+    // Create a reference to the logged-in user's document
+    const userDocRef = doc(db, 'users', user.uid);
+
+    // Set up the real-time listener
+    const unsubscribe = onSnapshot(userDocRef, (doc) => {
+      if (doc.exists()) {
+        const userData = doc.data();
+        console.log("Live user data from Firestore:", userData); // For debugging
+
+        // Update the userPlan state with the data from Firestore
+        setUserPlan({
+          plan: userData.plan || 'free',
+          dm_allowance: userData.dm_allowance || 100,
+          dms_sent_this_month: userData.dms_sent_this_month || 0,
+          lead_credits: userData.lead_credits || 100,
+          credits_used: userData.credits_used || 0
+        });
+      } else {
+        // This can happen briefly if the backend hasn't created the doc yet.
+        console.log("User document not yet found, waiting for creation...");
+        setUserPlan(null); // Or set a default free plan state
+      }
+    });
+
+    // This function is called when the user logs out to stop listening
+    return () => unsubscribe();
+  }, [user]); // The key: this effect re-runs whenever the `user` object changes
   // Firebase auth state listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -92,7 +129,7 @@ function App() {
   const handleUpgradePlan = () => {
     setCurrentView('pricing');
   };
-  
+
   const handleBackToDashboard = () => {
     setCurrentView('dashboard');
   };
@@ -126,7 +163,7 @@ function App() {
       case 'dashboard':
         return <Dashboard user={user} onSignOut={handleSignOut} />;
       case 'lead-generation':
-        return <LeadGeneration />;
+        return <LeadGeneration user={user} />;
       default:
         return <Dashboard user={user} onSignOut={handleSignOut} />;
     }
@@ -156,8 +193,8 @@ function App() {
           onBack={handleBackToSignup}
         />
       )}
-       {/* This new block will render the pricing page */}
-       {currentView === 'pricing' && (
+      {/* This new block will render the pricing page */}
+      {currentView === 'pricing' && (
         <PricingPage onBack={handleBackToDashboard} />
       )}
 
@@ -169,6 +206,7 @@ function App() {
             user={user}
             onSignOut={handleSignOut}
             onUpgradePlan={handleUpgradePlan}
+            userPlan={userPlan} 
           />
           <div className="flex-1 overflow-hidden">
             {renderMainContent()}
