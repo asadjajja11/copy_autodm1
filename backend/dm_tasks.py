@@ -1,33 +1,18 @@
-"""
-dm_tasks.py
-
-DESCRIPTION:
--------------
-This file defines your Celery tasks for Instagram DM automation.
-
-1️⃣ schedule_dms_from_db:
-   - Runs every minute.
-   - Picks leads with status='pending' & scheduled_at <= now.
-   - Marks them 'queued' & fires send_dm_task.
-
-2️⃣ send_dm_task:
-   - Uses Playwright to send the DM.
-   - If success → marks lead 'done'.
-   - If fatal fail → marks lead 'broken' with reason.
-   - Never leaves leads stuck as 'queued'.
-"""
+# dm_tasks.py
 
 import datetime
 from datetime import timezone
+import asyncio
 
 from celery_app_config import celery_app
 
 import firebase_admin
 from firebase_admin import credentials, firestore
 import os
-import asyncio
 from plan_limits import get_plan_limits
-from playwright_dm_helper import send_dm as async_send_dm
+
+# New import for the updated DM helper.
+from insta_dm_helper import send_dm_with_api
 
 def log_event(user_id: str, campaign_id: str, level: str, message: str):
     try:
@@ -102,7 +87,16 @@ def schedule_dms_from_db():
                 print(f"⏸️ Skipping paused campaign: {campaign_id}")
                 continue
 
-            cookie_file = data.get('cookie_file')
+            # NEW: Retrieve session_data and ig_username directly from the campaign doc
+            session_data = data.get('session_data')
+            ig_username = data.get('ig_username')
+            
+            # Check for required login data
+            if not session_data or not ig_username:
+                print(f"[ERROR] Missing session_data or ig_username for campaign {campaign_id}. Skipping.")
+                log_event(user_id, campaign_id, "error", "Campaign missing session data. Please re-connect Instagram.")
+                continue
+
             total_sent = data.get('total_sent', 0)
             current_rate = data.get('current_rate', 1)
             rate_limit = data.get('rate_limit_per_hour', 1)
@@ -154,9 +148,9 @@ def schedule_dms_from_db():
                     print(f"[DEBUG] No leads found. Checking pending...")
                     any_pending = campaign_ref.collection('leads').where('status', '==', 'pending').limit(1).stream()
                     if list(any_pending):
-                        print(f"  → There ARE pending leads, maybe date mismatch.")
+                        print(f"  → There ARE pending leads, maybe date mismatch.")
                     else:
-                        print(f"  → No pending leads at all.")
+                        print(f"  → No pending leads at all.")
 
                 batch = db.batch()
                 queued = 0
@@ -177,7 +171,8 @@ def schedule_dms_from_db():
                     })
                     queued += 1
 
-                    send_dm_task.delay(user_id, campaign_id, lead_id, username, message, cookie_file)
+                    # NEW: Pass the required data to the Celery task
+                    send_dm_task.delay(user_id, campaign_id, lead_id, username, message, ig_username, session_data)
                     print(f"[QUEUE] Scheduled DM for {username} ({lead_id})")
 
                 if queued > 0:
@@ -201,25 +196,27 @@ def schedule_dms_from_db():
 # Task: send_dm_task
 # -----------------------------------------------
 
-@celery_app.task(queue='dm_queue') 
-def send_dm_task(user_id, campaign_id, lead_id, username, message, cookie_file):
+# NEW: The task now accepts ig_username and session_data
+@celery_app.task(queue='dm_queue')
+def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, serialized_session_data):
     print(f"[SEND] Sending DM to {username}")
 
     user_ref = db.collection("users").document(user_id)
     campaign_ref = user_ref.collection("campaigns").document(campaign_id)
-    campaign_doc = campaign_ref.get()
-    if not campaign_doc.exists:
-        print(f"[ERROR] Campaign not found: {campaign_id}")
-        return
-
-    if not cookie_file:
-        print(f"[ERROR] Missing cookie_file for {campaign_id}")
-        return
-
     lead_ref = campaign_ref.collection('leads').document(lead_id)
 
     try:
-        asyncio.run(async_send_dm(username, message, cookie_file, user_id, campaign_id, lead_id))
+        # NEW: Call the new helper function
+        success, result_message = asyncio.run(send_dm_with_api(
+            ig_username, 
+            serialized_session_data, 
+            username, 
+            message
+        ))
+
+        if not success:
+            raise Exception(result_message)
+
         print(f"[SUCCESS] DM sent to {username}")
 
         try:
@@ -242,7 +239,7 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, cookie_file):
             print(f"[ERROR] Failed to update lead {lead_id} as done: {e}")
 
         try:
-            campaign_data = campaign_doc.to_dict()
+            campaign_data = campaign_ref.get().to_dict()
             current_total = campaign_data.get("total_sent", 0) + 1
             campaign_ref.update({'total_sent': current_total})
             print(f"[DEBUG] total_sent incremented to {current_total}")
@@ -250,7 +247,7 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, cookie_file):
             print(f"[ERROR] Failed to increment total_sent: {e}")
 
         try:
-            campaign_data = campaign_doc.to_dict()
+            campaign_data = campaign_ref.get().to_dict()
             total_sent = campaign_data.get("total_sent", 0)
             total_replies = campaign_data.get("total_replies", 0)
             success_rate = round((total_replies / total_sent) * 100, 2) if total_sent else 0
@@ -263,12 +260,12 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, cookie_file):
             print(f"[ERROR] Failed to update success_rate for campaign {campaign_id}: {e}")
 
     except Exception as e:
-        print(f"[ERROR] Playwright failed: {e}")
-        log_event(user_id, campaign_id, "error", f"Playwright error for @{username}: {e}")
+        print(f"[ERROR] DM failed: {e}")
+        log_event(user_id, campaign_id, "error", f"DM send error for @{username}: {e}")
 
         error_message = str(e).lower()
         is_cookie_issue = any(sub in error_message for sub in [
-            "cookie", "authentication", "login required", "session expired", "not logged in"
+            "session expired", "login required"
         ])
 
         if is_cookie_issue:

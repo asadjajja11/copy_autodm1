@@ -1,53 +1,62 @@
-# In insta_login.py
+# insta_login.py (Updated to store session data directly in Firestore)
 
+import json
+import subprocess
 from fastapi import APIRouter
 from pydantic import BaseModel
 from firebase_admin import firestore
-from playwright.async_api import async_playwright
-import json
-import os
 
 router = APIRouter()
 
+# The Pydantic model now includes the username and password from the frontend
 class ConnectInput(BaseModel):
     user_id: str
     campaign_id: str
+    username: str
+    password: str
 
 @router.post("/instagram/connect")
 async def connect_to_instagram(data: ConnectInput):
     user_id = data.user_id
     campaign_id = data.campaign_id
-    cookies_path = f"cookies/{user_id}_{campaign_id}.json"
-    os.makedirs("cookies", exist_ok=True)
-
+    username = data.username
+    password = data.password
+    
     try:
-        async with async_playwright() as p:
-            browser = await p.chromium.launch(headless=False)
-            context = await browser.new_context()
-            page = await context.new_page()
+        # Use subprocess to run the Node.js script to get the serialized session data.
+        # This approach is a cleaner replacement for your old Playwright code.
+        result = subprocess.run(
+            ["node", "insta_login.js", username, password],
+            capture_output=True,
+            text=True,
+            check=False
+        )
+        
+        # Parse the JSON output from the Node.js script.
+        # This is a much more reliable way to communicate between processes.
+        node_output = json.loads(result.stdout)
+        
+        # Check the status field from the Node.js output.
+        if node_output.get("status") == "error":
+            error_message = node_output.get("message", "Login script failed with an unknown error.")
+            print(f"❌ Login script failed: {error_message}")
+            return {"status": "error", "message": error_message}
 
-            await page.goto("https://www.instagram.com/accounts/login/")
-            print("🔐 Please log in manually.")
-            
-            # Wait for login to complete by looking for the 'Home' icon
-            await page.wait_for_selector('svg[aria-label="Home"]', timeout=300_000)
-            print("✔️ Login successful. Saving cookies...")
-            
-            await context.storage_state(path=cookies_path)
-            await browser.close()
-
-        with open(cookies_path, "r") as f:
-            cookies_data = json.load(f)
-
-        # THE ONLY JOB IS TO SAVE THE COOKIE FILE
+        # If the status is success, extract the session data.
+        serialized_session_data = node_output.get("session_data")
+        
+        # Save the serialized session data directly into Firestore.
         db = firestore.client()
         campaign_ref = db.collection("users").document(user_id).collection("campaigns").document(campaign_id)
+        
+        # Store the entire serialized session data object and the username.
         campaign_ref.set({
-            "cookie_file": cookies_path
+            "session_data": serialized_session_data,
+            "ig_username": username
         }, merge=True)
 
-        print("✅ Cookies saved to Firestore.")
-        return {"status": "success", "message": "Instagram cookies saved successfully."}
+        print("✅ Session data saved to Firestore.")
+        return {"status": "success", "message": "Instagram connected successfully."}
 
     except Exception as e:
         print(f"❌ Error during connection: {str(e)}")
