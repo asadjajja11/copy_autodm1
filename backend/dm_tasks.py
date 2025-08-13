@@ -62,7 +62,7 @@ def schedule_dms_from_db():
         user_found = True
         user_id = user_doc.id
         print(f"[DEBUG] Processing user: {user_id}")
-        
+       
         # 🔐 Check DM quota before scheduling anything
         user_ref = db.collection("users").document(user_id)
         user_data = user_ref.get().to_dict()
@@ -82,15 +82,15 @@ def schedule_dms_from_db():
             campaign_found = True
             campaign_id = campaign_doc.id
             data = campaign_doc.to_dict()
-            
-            if data.get("status") == "paused":
-                print(f"⏸️ Skipping paused campaign: {campaign_id}")
+           
+            if data.get("status") != "active":
+                print(f"⏸️ Skipping campaign {campaign_id} with status: {data.get('status')}")
                 continue
 
             # NEW: Retrieve session_data and ig_username directly from the campaign doc
             session_data = data.get('session_data')
             ig_username = data.get('ig_username')
-            
+           
             # Check for required login data
             if not session_data or not ig_username:
                 print(f"[ERROR] Missing session_data or ig_username for campaign {campaign_id}. Skipping.")
@@ -135,10 +135,12 @@ def schedule_dms_from_db():
                 except Exception as e:
                     print(f"[ERROR] Failed to reset stuck lead {stuck_doc.id}: {e}")
 
-            leads_query = campaign_ref.collection('leads') \
-                .where('status', '==', 'pending') \
-                .where('scheduled_at', '<=', now) \
+            leads_query = (
+                campaign_ref.collection('leads')
+                .where('status', 'in', ['pending', 'queued'])
+                .where('scheduled_at', '<=', now)
                 .limit(current_rate)
+            )
 
             try:
                 leads = list(leads_query.stream())
@@ -148,9 +150,9 @@ def schedule_dms_from_db():
                     print(f"[DEBUG] No leads found. Checking pending...")
                     any_pending = campaign_ref.collection('leads').where('status', '==', 'pending').limit(1).stream()
                     if list(any_pending):
-                        print(f"  → There ARE pending leads, maybe date mismatch.")
+                        print(f"  → There ARE pending leads, maybe date mismatch.")
                     else:
-                        print(f"  → No pending leads at all.")
+                        print(f"  → No pending leads at all.")
 
                 batch = db.batch()
                 queued = 0
@@ -208,25 +210,38 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
     try:
         # NEW: Call the new helper function
         success, result_message = asyncio.run(send_dm_with_api(
-            ig_username, 
-            serialized_session_data, 
-            username, 
+            ig_username,
+            serialized_session_data,
+            username,
             message
         ))
 
         if not success:
+            # If the helper function returns an error, we raise it here
             raise Exception(result_message)
 
         print(f"[SUCCESS] DM sent to {username}")
 
+        # ... (rest of the success handling is the same) ...
+        # --- UPDATE: Mark the cookie as valid in the campaign document ---
         try:
-            user_ref.update({
-                "dm_quota_used": firestore.Increment(1),
+            campaign_ref.update({
                 "cookie_status": "valid"
             })
-            print(f"[QUOTA] Incremented dm_quota_used and marked cookie valid for {user_id}")
+            print(f"[COOKIE] Marked campaign {campaign_id} cookie as VALID.")
         except Exception as e:
-            print(f"[ERROR] Failed to update user quota or cookie: {e}")
+            print(f"[ERROR] Failed to update campaign cookie status to valid: {e}")
+        # --- END UPDATE ---
+
+        # --- SEPARATE: Keep the quota update on the user document ---
+        try:
+            user_ref.update({
+                "dm_quota_used": firestore.Increment(1)
+            })
+            print(f"[QUOTA] Incremented dm_quota_used for {user_id}")
+        except Exception as e:
+            print(f"[ERROR] Failed to update user quota: {e}")
+        # --- END SEPARATE ---
 
         try:
             lead_ref.update({
@@ -258,8 +273,9 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
             print(f"[DEBUG] Updated success_rate: {success_rate}%")
         except Exception as e:
             print(f"[ERROR] Failed to update success_rate for campaign {campaign_id}: {e}")
-
+           
     except Exception as e:
+        # The exception now contains the more detailed message from the helper function
         print(f"[ERROR] DM failed: {e}")
         log_event(user_id, campaign_id, "error", f"DM send error for @{username}: {e}")
 
@@ -269,11 +285,13 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
         ])
 
         if is_cookie_issue:
+            # --- UPDATE: Mark the cookie as invalid in the campaign document ---
             try:
-                user_ref.update({"cookie_status": "invalid"})
-                print(f"[COOKIE] Marked user {user_id} cookie as INVALID.")
+                campaign_ref.update({"cookie_status": "invalid"})
+                print(f"[COOKIE] Marked campaign {campaign_id} cookie as INVALID.")
             except Exception as ce:
-                print(f"[ERROR] Failed to update cookie_status to invalid: {ce}")
+                print(f"[ERROR] Failed to update campaign cookie_status to invalid: {ce}")
+            # --- END UPDATE ---
 
         try:
             lead_ref.update({
@@ -286,13 +304,15 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
         except Exception as e:
             print(f"[ERROR] Failed to mark {username} as broken: {e}")
 
+
 # -----------------------------------------------
 # Task: check_replies_inbox_task
 # -----------------------------------------------
 
-from check_replies_inbox import main as check_replies_main
+# The following lines are commented out to prevent the Playwright-related ModuleNotFoundError.
+# from check_replies_inbox import main as check_replies_main
 
-@celery_app.task(queue='reply_queue')
-def check_replies_inbox_task():
-    print("[TASK] Checking Instagram inbox replies...")
-    asyncio.run(check_replies_main())
+# @celery_app.task(queue='reply_queue')
+# def check_replies_inbox_task():
+#     print("[TASK] Checking Instagram inbox replies...")
+#     asyncio.run(check_replies_main())
