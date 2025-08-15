@@ -4,8 +4,8 @@ import json
 
 # Define the data payload
 data = {
-    "user_id": "wcnHVyQPpAOIaiucC3Yovtd8aT02",
-    "campaign_id": "Path B",
+    "user_id": "HeQv0MmNe5PCmmHI3G51bIHYnj63",
+    "campaign_id": "Marketing",
     "username": "cadre.pk",
     "password": "Billionare_youngs9016"
 }

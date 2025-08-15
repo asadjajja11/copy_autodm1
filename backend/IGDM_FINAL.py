@@ -24,7 +24,7 @@ def log_event(user_id: str, campaign_id: str, level: str, message: str):
 async def create_campaign(
     user_id: str = Form(...),
     campaign_id: str = Form(...),
-    ig_account_name: str = Form(...), 
+    # ig_account_name: str = Form(...), 
     columns: str = Form(...),  # JSON string like {"username": "Username", "message": "DM"}
     file: UploadFile = File(...)
 ):
@@ -90,7 +90,7 @@ async def create_campaign(
         rate_limit_per_hour = 1
         campaign_data = {
             'name': campaign_id,  # <-- ADD THIS LINE
-            'ig_account_name': ig_account_name,
+            # 'ig_account_name': ig_account_name,
             'status': 'pending',
             'cookie_file': "",
             'rate_limit_per_hour': rate_limit_per_hour,

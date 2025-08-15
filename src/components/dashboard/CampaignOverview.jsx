@@ -25,7 +25,7 @@ import { collection, query, onSnapshot, doc, deleteDoc, updateDoc, where, getCou
 import { useAuthState } from 'react-firebase-hooks/auth';
 
 
-const CampaignOverview = () => {
+const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectInstagram }) => {
   const [user, loading, error] = useAuthState(auth);
   const [campaigns, setCampaigns] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -74,6 +74,7 @@ const CampaignOverview = () => {
     }
   ];
 
+
   useEffect(() => {
     if (!user) {
       setCampaigns([]);
@@ -81,48 +82,56 @@ const CampaignOverview = () => {
       return;
     }
 
+    // This is the reference to the main campaign collection
     const q = query(collection(db, 'users', user.uid, 'campaigns'));
-    const unsubscribe = onSnapshot(q, async (querySnapshot) => { // Make the callback async
 
-      // First, get the main data for all campaigns
-      const campaignsFromDb = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    // The onSnapshot listener is our real-time connection
+    const unsubscribe = onSnapshot(q, async (querySnapshot) => {
+      setCampaignsLoading(true); // Set loading to true while we fetch sub-collections
 
-      // Now, for each campaign, fetch the count of broken leads in parallel
-      const campaignsWithBrokenCount = await Promise.all(
+      // First, get the main data for all campaigns from the snapshot
+      const campaignsFromDb = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      // --- THIS IS THE FIX ---
+      // Now, for each campaign we just received, fetch its latest broken count.
+      // This runs EVERY time a campaign is updated, added, or deleted.
+      const campaignsWithLiveCounts = await Promise.all(
         campaignsFromDb.map(async (campaign) => {
           try {
-            // Create a query for the 'leads' subcollection where status is 'broken'
             const brokenLeadsQuery = query(
               collection(db, 'users', user.uid, 'campaigns', campaign.id, 'leads'),
               where("status", "==", "broken")
             );
-
-            // Get the count from the server
             const brokenSnapshot = await getCountFromServer(brokenLeadsQuery);
 
-            // Return a new campaign object with the added 'total_broken' field
+            // Return the campaign with the fresh, up-to-date broken count
             return {
               ...campaign,
               total_broken: brokenSnapshot.data().count
             };
           } catch (countError) {
             console.error(`Could not fetch broken count for campaign ${campaign.id}:`, countError);
-            // If there's an error, default to 0 to prevent crashes
+            // Return the campaign with a default broken count on error
             return { ...campaign, total_broken: 0 };
           }
         })
       );
+      // --- END OF FIX ---
 
-      // Update the state with the complete data
-      setCampaigns(campaignsWithBrokenCount);
+      // Update the state with the complete, fully up-to-date data
+      setCampaigns(campaignsWithLiveCounts);
       setCampaignsLoading(false);
+
     }, (error) => {
       console.error("Error fetching campaigns:", error);
       setCampaignsLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [user]);
+    return () => unsubscribe(); // Cleanup the listener
+  }, [user]); // This useEffect still only needs to re-run if the user changes
 
   useEffect(() => {
     if (!user) {
@@ -318,7 +327,7 @@ const CampaignOverview = () => {
                   campaign={campaign}
                   onDelete={handleDeleteCampaign}
                   onToggleStatus={handleToggleStatus}
-                  onConnectInstagram={handleConnectInstagram}
+                  onConnectInstagram={onConnectInstagram}
                   animationDelay={index * 0.1}
                 />
               ))}

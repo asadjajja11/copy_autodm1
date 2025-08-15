@@ -1,16 +1,15 @@
 import React from 'react';
 import CampaignOverview from './CampaignOverview';
 
-const Dashboard = ({ user }) => {
+// 1. RECEIVE the new prop here
+const Dashboard = ({ user, onSignOut, onConnectInstagram }) => {
   const getDisplayName = () => {
     return user?.displayName || user?.firstName || 'User';
   };
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
         <div className="mb-8 fade-in">
           <h1 className="text-3xl font-bold mb-2">
             Welcome back, {getDisplayName()}! 👋
@@ -20,8 +19,8 @@ const Dashboard = ({ user }) => {
           </p>
         </div>
 
-        {/* Campaign Overview */}
-        <CampaignOverview />
+        {/* 2. PASS the prop down to CampaignOverview */}
+        <CampaignOverview user={user} onConnectInstagram={onConnectInstagram} />
       </main>
     </div>
   );

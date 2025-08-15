@@ -138,38 +138,48 @@ const CampaignCard = ({ campaign, onDelete, onConnectInstagram, onToggleStatus, 
 
               {/* --- ADD THIS PLAY/PAUSE BUTTON --- */}
 
-              {campaign.status === 'active' ? (
-                // PAUSE BUTTON
-                <button
-                  onClick={() => onToggleStatus(campaign.id, campaign.status)}
-                  className="p-2 hover:bg-muted rounded-lg transition-colors text-yellow-500"
-                  title="Pause Campaign"
-                  disabled={isCompleted}
-                // The Pause button should always be enabled if the campaign is active
+
+              {/* --- THIS IS THE NEW, CORRECTED BUTTON LOGIC --- */}
+              {isCompleted ? (
+                // If the campaign is complete, show a disabled "Completed" icon
+                <div
+                  className="p-2 text-green-500 cursor-not-allowed"
+                  title="Campaign is complete"
                 >
-                  <Pause className="w-4 h-4" />
-                </button>
+                  <CheckCircle className="w-4 h-4" />
+                </div>
               ) : (
-                // PLAY BUTTON
-                <button
-                  onClick={() => onToggleStatus(campaign.id, campaign.status)}
-                  title={
-                    isCompleted ? "Campaign is complete" :
-                      !campaign.cookie_file ? "Connect Instagram to start" : "Start Campaign"
-                  }
-                  // ADD `isCompleted` to the disabled check
-                  disabled={!campaign.cookie_file || isCompleted}
-                  className={`p-2 rounded-lg transition-colors text-green-500 ${!campaign.cookie_file || isCompleted // <-- ADD `isCompleted` HERE AS WELL
-                      ? 'cursor-not-allowed text-gray-600'
-                      : 'hover:bg-muted'
-                    }`}
-                >
-                  <Play className="w-4 h-4" />
-                </button>
+                // Otherwise, show the Play or Pause button
+                <>
+                  {campaign.status === 'active' ? (
+                    // PAUSE BUTTON
+                    <button
+                      onClick={() => onToggleStatus(campaign.id, campaign.status)}
+                      className="p-2 hover:bg-muted rounded-lg transition-colors text-yellow-500"
+                      title="Pause Campaign"
+                    >
+                      <Pause className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    // PLAY BUTTON
+                    <button
+                      onClick={() => onToggleStatus(campaign.id, campaign.status)}
+                      title={!campaign.session_data ? "Connect Instagram to start" : "Start Campaign"}
+                      disabled={!campaign.session_data}
+                      className={`p-2 rounded-lg transition-colors text-green-500 ${!campaign.session_data
+                          ? 'cursor-not-allowed text-gray-600'
+                          : 'hover:bg-muted'
+                        }`}
+                    >
+                      <Play className="w-4 h-4" />
+                    </button>
+                  )}
+                </>
               )}
 
+              {/* The delete button is separate and unchanged */}
               <button
-                onClick={() => onDelete(campaign.id)} // Directly calls the onDelete prop
+                onClick={() => onDelete(campaign.id)}
                 className="p-2 hover:bg-muted rounded-lg transition-colors text-destructive"
                 title="Delete Campaign"
               >
@@ -222,21 +232,22 @@ const CampaignCard = ({ campaign, onDelete, onConnectInstagram, onToggleStatus, 
 
         {/* Instagram Connection */}
         <div className="border-t border-border pt-4">
-          {/* THE FIX: The ONLY thing we check is if `cookie_file` exists. */}
-          {campaign.cookie_file ? (
-            // If it exists, we are "Connected". We display the username that was saved during creation.
+          {/* THIS IS THE FIX: Check for `session_data` instead of `cookie_file` */}
+          {campaign.session_data ? (
+            // If session_data exists, we are "Connected"
             <div className="flex items-center space-x-3 p-3 bg-green-500/10 rounded-lg border border-green-500/20">
               <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
                 <Instagram className="w-4 h-4 text-white" />
               </div>
               <div className="flex-1">
                 <div className="font-medium text-green-500">Connected</div>
-                <div className="text-sm text-muted-foreground">{campaign.ig_account_name}</div>
+                {/* Make sure we display the correct field: 'ig_account_name' from older campaigns or 'ig_username' from newer ones */}
+                <div className="text-sm text-muted-foreground">{campaign.ig_account_name || campaign.ig_username}</div>
               </div>
               <CheckCircle className="w-5 h-5 text-green-500" />
             </div>
           ) : (
-
+            // If it is missing, show the "Connect" button
             <Button
               onClick={() => onConnectInstagram(campaign.id)}
               variant="outline"

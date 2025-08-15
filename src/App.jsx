@@ -11,10 +11,11 @@ import Sidebar from './components/dashboard/Sidebar';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
-
+import InstagramLogin from './components/dashboard/InstagramLogin';
 function App() {
   const [currentView, setCurrentView] = useState('landing'); // 'landing', 'dashboard', 'email-verification'
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'lead-generation', 'profile'
+  const [pendingInstagramCampaignId, setPendingInstagramCampaignId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
@@ -141,6 +142,10 @@ function App() {
       console.error("Error signing out:", error);
     }
   };
+  const handleConnectInstagramRequest = (campaignId) => {
+    setPendingInstagramCampaignId(campaignId);
+    setCurrentView('instagram-login'); // Switch to the new view
+  };
 
   const handleBackToSignup = () => {
     setCurrentView('landing');
@@ -161,11 +166,11 @@ function App() {
   const renderMainContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard user={user} onSignOut={handleSignOut} />;
+        return <Dashboard user={user} onSignOut={handleSignOut} onConnectInstagram={handleConnectInstagramRequest} />;
       case 'lead-generation':
         return <LeadGeneration user={user} />;
       default:
-        return <Dashboard user={user} onSignOut={handleSignOut} />;
+        return <Dashboard user={user} onSignOut={handleSignOut} onConnectInstagram={handleConnectInstagramRequest} />;
     }
   };
 
@@ -193,9 +198,18 @@ function App() {
           onBack={handleBackToSignup}
         />
       )}
+
       {/* This new block will render the pricing page */}
       {currentView === 'pricing' && (
         <PricingPage onBack={handleBackToDashboard} />
+      )}
+
+      {currentView === 'instagram-login' && (
+        <InstagramLogin
+          campaignId={pendingInstagramCampaignId}
+          onSuccess={() => setCurrentView('dashboard')} // Go back on success
+          onBack={() => setCurrentView('dashboard')}    // Go back if user clicks "Back"
+        />
       )}
 
       {currentView === 'dashboard' && (
@@ -206,7 +220,7 @@ function App() {
             user={user}
             onSignOut={handleSignOut}
             onUpgradePlan={handleUpgradePlan}
-            userPlan={userPlan} 
+            userPlan={userPlan}
           />
           <div className="flex-1 overflow-hidden">
             {renderMainContent()}
