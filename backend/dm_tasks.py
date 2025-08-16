@@ -3,9 +3,10 @@
 import datetime
 from datetime import timezone
 import asyncio
+import json
 
 from celery_app_config import celery_app
-
+import subprocess
 import firebase_admin
 from firebase_admin import credentials, firestore
 import os
@@ -13,6 +14,9 @@ from plan_limits import get_plan_limits
 
 # New import for the updated DM helper.
 from insta_dm_helper import send_dm_with_api
+
+# NEW: Import the orchestration script for checking replies
+from check_replies_inbox_old import check_all_campaigns_for_replies
 
 def log_event(user_id: str, campaign_id: str, level: str, message: str):
     try:
@@ -308,11 +312,60 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
 # -----------------------------------------------
 # Task: check_replies_inbox_task
 # -----------------------------------------------
+@celery_app.task(queue='reply_queue')
+def check_replies_inbox_task():
+    """
+    This task checks the inbox for all active campaigns for new replies.
+    It calls a Node.js subprocess to handle the Instagram API logic.
+    """
+    print("[TASK] Checking Instagram inbox replies...")
+    print("[TASK] Starting check for all running campaigns...")
 
-# The following lines are commented out to prevent the Playwright-related ModuleNotFoundError.
-# from check_replies_inbox import main as check_replies_main
+    try:
+        users_stream = db.collection("users").stream()
+        for user_doc in users_stream:
+            user_id = user_doc.id
 
-# @celery_app.task(queue='reply_queue')
-# def check_replies_inbox_task():
-#     print("[TASK] Checking Instagram inbox replies...")
-#     asyncio.run(check_replies_main())
+            # FIX: Change the query to only check for 'running' campaigns
+            campaigns_stream = db.collection("users").document(user_id).collection("campaigns").where("status", "==", "active").stream()
+
+            for campaign_doc in campaigns_stream:
+                campaign_id = campaign_doc.id
+                print(f"[INFO] Processing replies for User: {user_id}")
+                print(f"[INFO] Calling Node.js script for campaign: {campaign_id}")
+
+                try:
+                    result = subprocess.run(
+                        ['node', 'check_replies_inbox.js', user_id, campaign_id],
+                        capture_output=True,
+                        text=True,
+                        check=False
+                    )
+                    
+                    if result.stderr:
+                        print(f"[NODE_STDERR]: {result.stderr.strip()}")
+                        
+                    json_output = result.stdout.strip()
+                    
+                    if json_output:
+                        try:
+                            response_data = json.loads(json_output)
+                            print(f"[NODE_STDOUT]: {response_data}")
+
+                            if response_data.get('status') == 'error':
+                                print(f"[ERROR] ❌ Node.js script reported an error for {campaign_id}: {response_data.get('message')}")
+                        except json.JSONDecodeError:
+                            print(f"[ERROR] ❌ Failed to parse JSON output from Node.js script for {campaign_id}")
+                            print(f"[ERROR] Node.js script stdout: {json_output}")
+                    else:
+                        print(f"[ERROR] ❌ Node.js script for {campaign_id} returned no output.")
+
+                except FileNotFoundError:
+                    print(f"[ERROR] ❌ Node.js script 'check_replies_inbox.js' not found. Please ensure it is in the same directory.")
+                except Exception as e:
+                    print(f"[ERROR] ❌ An unexpected error occurred when calling the Node.js script for {campaign_id}: {e}")
+
+    except Exception as e:
+        print(f"[ERROR] An error occurred in check_replies_inbox_task: {e}")
+    finally:
+        print("[TASK] Finished checking all campaigns.")

@@ -63,9 +63,9 @@ async def create_campaign(
         if user_snapshot.exists:
             user_data = user_snapshot.to_dict()
             if 'success_rate' not in user_data:
-                user_ref.update({'success_rate': 0.0, 'plan': 'free', 'dm_quota_used': 0 , 'credits_used': 0, 'credits_per_month' : 100 , 'dms_per_month' : 100})
+                user_ref.update({'success_rate': 0.0, 'plan': 'free', 'dm_quota_used': 0 , 'credits_used': 0, 'credits_per_month' : 100 , 'dms_per_month' : 100, "campaign_limit": 1})
         else:
-            user_ref.set({'success_rate': 0.0, 'plan': 'free', 'dm_quota_used': 0 , 'credits_used': 0, 'credits_per_month' : 100 , 'dms_per_month' : 100})
+            user_ref.set({'success_rate': 0.0, 'plan': 'free', 'dm_quota_used': 0 , 'credits_used': 0, 'credits_per_month' : 100 , 'dms_per_month' : 100, "campaign_limit": 1})
 
         # 🔐 Enforce campaign limit based on user's plan
         if user_snapshot.exists:

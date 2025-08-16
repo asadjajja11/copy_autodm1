@@ -4,10 +4,10 @@ import json
 
 # Define the data payload
 data = {
-    "user_id": "HeQv0MmNe5PCmmHI3G51bIHYnj63",
-    "campaign_id": "Marketing",
-    "username": "cadre.pk",
-    "password": "Billionare_youngs9016"
+    "user_id": "b7OlYJqFWmU9iQzK01DIRHBmrQk2",
+    "campaign_id": "Summer outreach",
+    "username": "zeegenstore",
+    "password": "insta@zeegenstore1819"
 }
 
 # Define the URL of your FastAPI endpoint
