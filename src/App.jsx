@@ -164,13 +164,20 @@ function App() {
   };
 
   const renderMainContent = () => {
+    const propsToPass = {
+      user: user,
+      userPlan: userPlan,
+      onUpgradePlan: handleUpgradePlan,
+      onConnectInstagram: handleConnectInstagramRequest
+    };
+  
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard user={user} onSignOut={handleSignOut} onConnectInstagram={handleConnectInstagramRequest} />;
+        return <Dashboard {...propsToPass} onSignOut={handleSignOut} />;
       case 'lead-generation':
-        return <LeadGeneration user={user} />;
+        return <LeadGeneration {...propsToPass} />;
       default:
-        return <Dashboard user={user} onSignOut={handleSignOut} onConnectInstagram={handleConnectInstagramRequest} />;
+        return <Dashboard {...propsToPass} onSignOut={handleSignOut} />;
     }
   };
 

@@ -1,13 +1,15 @@
 import React from 'react';
 import CampaignOverview from './CampaignOverview';
 
-// 1. RECEIVE the new prop here
-const Dashboard = ({ user, onSignOut, onConnectInstagram }) => {
+// 1. RECEIVE all the props from App.jsx here
+const Dashboard = ({ user, userPlan, onUpgradePlan, onConnectInstagram }) => {
+  
   const getDisplayName = () => {
-    return user?.displayName || user?.firstName || 'User';
+    return user?.displayName || 'User';
   };
 
   return (
+    // Your layout JSX is fine
     <div className="min-h-screen bg-background">
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8 fade-in">
@@ -19,8 +21,14 @@ const Dashboard = ({ user, onSignOut, onConnectInstagram }) => {
           </p>
         </div>
 
-        {/* 2. PASS the prop down to CampaignOverview */}
-        <CampaignOverview user={user} onConnectInstagram={onConnectInstagram} />
+        {/* --- THIS IS THE FIX --- */}
+        {/* 2. PASS all the props down to CampaignOverview */}
+        <CampaignOverview
+          user={user}
+          userPlan={userPlan}
+          onUpgradePlan={onUpgradePlan}
+          onConnectInstagram={onConnectInstagram}
+        />
       </main>
     </div>
   );

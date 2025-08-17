@@ -20,7 +20,8 @@ async def create_checkout_session(request: Request):
 
     try:
         session = stripe.checkout.Session.create(
-            success_url="http://localhost:5173//success?session_id={CHECKOUT_SESSION_ID}",
+            # REPLACE IT WITH THIS
+            success_url=f"http://localhost:5173/dashboard?session_id={{CHECKOUT_SESSION_ID}}",
             cancel_url="http://localhost:5173//cancel",
             payment_method_types=["card"],
             mode="subscription",

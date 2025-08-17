@@ -75,6 +75,20 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
   ];
 
 
+  // --- ADD THIS HELPER FUNCTION ---
+  const getPlanLimits = () => {
+    const plan = userPlan?.plan || 'free';
+    switch (plan) {
+      case 'basic':
+        return { campaigns: 2, dms: 1000, name: 'Basic Plan' }; // Values from your plan_limits.py
+      case 'pro':
+        return { campaigns: 5, dms: 5000, name: 'Pro Plan' };
+      default: // 'free'
+        return { campaigns: 1, dms: 100, name: 'Free Plan' };
+    }
+  };
+
+  const planLimits = getPlanLimits();
   useEffect(() => {
     if (!user) {
       setCampaigns([]);
@@ -164,6 +178,21 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
     }
   };
 
+  const handleCreateCampaignClick = () => {
+    const canCreate = campaigns.length < planLimits.campaigns;
+
+    if (canCreate) {
+      setShowCreateModal(true);
+    } else {
+      // Show the alert dialog if the user is at their limit
+      setAlertDialog({
+        open: true,
+        title: "Campaign Limit Reached",
+        message: `Your "${planLimits.name}" only allows for ${planLimits.campaigns} campaign(s). Please upgrade to create more.`,
+        onConfirm: onUpgradePlan // This will be the action for an "Upgrade" button
+      });
+    }
+  };
   const handleCreateCampaign = () => {
     setShowCreateModal(false);
   };
@@ -275,13 +304,13 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
             <div>
               <h2 className="text-2xl font-bold mb-2">Your Campaigns</h2>
               <p className="text-muted-foreground">
-                Manage your Instagram DM automation campaigns ({campaigns.length}/4 campaigns)
+                Manage your campaigns ({campaigns.length}/{planLimits.campaigns} used)
               </p>
             </div>
 
             <Button
-              onClick={() => setShowCreateModal(true)}
-              disabled={!canCreateCampaign}
+              onClick={handleCreateCampaignClick} // <-- Use your handler function
+              // We no longer need the 'disabled' prop here, the handler will manage it.
               className="glow-effect pulse-glow"
             >
               <Plus className="w-4 h-4 mr-2" />
@@ -289,16 +318,16 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
             </Button>
           </div>
 
-          {!canCreateCampaign && (
+          {/* {!canCreateCampaign && (
             <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border">
               <div className="flex items-center space-x-2 text-muted-foreground">
                 <AlertCircle className="w-4 h-4" />
                 <span className="text-sm">
-                  You've reached the maximum of 4 campaigns. Delete a campaign to create a new one.
+                  You've reached the maximum campaigns. Delete a campaign to create a new one.
                 </span>
               </div>
             </div>
-          )}
+          )} */}
         </div>
 
         <div className="p-6">
@@ -336,13 +365,14 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
         </div>
       </div>
 
-      {/* Create Campaign Modal */}
       {showCreateModal && (
         <CreateCampaignModal
           isOpen={showCreateModal}
           onClose={() => setShowCreateModal(false)}
           onSubmit={handleCreateCampaign}
           user={user}
+          userPlan={userPlan} // <-- THE FIX: Pass the live plan data
+          onUpgradePlan={onUpgradePlan} // <-- Pass the upgrade handler
         />
       )}
 
