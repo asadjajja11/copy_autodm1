@@ -10,6 +10,10 @@ from apify_lead_gen import router as lead_scraper_router
 from stripe_checkout import router as stripe_router
 from stripe_webhook import router as webhook_router
 import os
+from dotenv import load_dotenv
+
+# --- 🚀 FIX: Load environment variables from .env file FIRST ---
+load_dotenv()
 
 # --- Firebase Initialization ---
 # IMPORTANT: You must have your Firebase service account key in the backend folder.

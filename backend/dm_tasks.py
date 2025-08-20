@@ -4,13 +4,18 @@ import datetime
 from datetime import timezone
 import asyncio
 import json
-
+from crypto import decrypt_data     # Import the decrypt_data function for future use
 from celery_app_config import celery_app
 import subprocess
 import firebase_admin
 from firebase_admin import credentials, firestore
 import os
 from plan_limits import get_plan_limits
+
+from dotenv import load_dotenv # ⬅️ ADD THIS IMPORT
+
+# ⬅️ ADD THIS LINE
+load_dotenv() 
 
 # New import for the updated DM helper.
 from insta_dm_helper import send_dm_with_api
@@ -211,11 +216,32 @@ def send_dm_task(user_id, campaign_id, lead_id, username, message, ig_username, 
     campaign_ref = user_ref.collection("campaigns").document(campaign_id)
     lead_ref = campaign_ref.collection('leads').document(lead_id)
 
+    # ⬅️ INSERT THIS NEW DECRYPTION BLOCK HERE
+    try:
+        # 1. Decrypt the Base64-encoded string
+        decrypted_session_data_str = decrypt_data(serialized_session_data)
+        
+        # 2. Convert the decrypted JSON string to a Python dictionary
+        session_data_obj = json.loads(decrypted_session_data_str)
+        
+    except Exception as e:
+        print(f"[ERROR] ❌ Failed to decrypt session data: {e}")
+        log_event(user_id, campaign_id, "ERROR", f"Failed to decrypt session data: {e}")
+        
+        # Mark the lead as broken and exit gracefully
+        lead_ref.update({
+            'status': 'broken',
+            'broken_reason': 'Failed to decrypt session data',
+            'failed_at': datetime.datetime.now(timezone.utc),
+            'updated_at': datetime.datetime.now(timezone.utc)
+        })
+        return  # Stop the task here
+
     try:
         # NEW: Call the new helper function
         success, result_message = asyncio.run(send_dm_with_api(
             ig_username,
-            serialized_session_data,
+            session_data_obj,
             username,
             message
         ))
@@ -331,13 +357,23 @@ def check_replies_inbox_task():
 
             for campaign_doc in campaigns_stream:
                 campaign_id = campaign_doc.id
+                campaign_data = campaign_doc.to_dict() # ⬅️ GET CAMPAIGN DATA
                 print(f"[INFO] Processing replies for User: {user_id}")
                 print(f"[INFO] Calling Node.js script for campaign: {campaign_id}")
 
                 try:
+                     # 🔹 New: Decrypt session data
+                    encrypted_session_data = campaign_data.get("session_data")
+                    if not encrypted_session_data:
+                        print(f"[ERROR] ❌ No session data found for campaign: {campaign_id}. Skipping.")
+                        continue # Skip to the next campaign
+
+                    decrypted_session_data = decrypt_data(encrypted_session_data)
+                    print("✅ Session data decrypted successfully.")
+
                     # CRITICAL FIX: The subprocess call must only pass userId and campaignId
                     result = subprocess.run(
-                        ['node', 'check_replies_inbox.js', user_id, campaign_id],
+                        ['node', 'check_replies_inbox.js', user_id, campaign_id, decrypted_session_data],
                         capture_output=True,
                         text=True,
                         check=False,

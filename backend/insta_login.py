@@ -7,6 +7,8 @@ import subprocess
 from fastapi import APIRouter
 from pydantic import BaseModel
 from firebase_admin import firestore
+import os
+from crypto import encrypt_data  # Import the encrypt_data function for future use
 
 router = APIRouter()
 
@@ -45,7 +47,7 @@ async def connect_to_instagram(data: ConnectInput):
 
         # 🔹 Run Node.js script with ig_username argument
         result = subprocess.run(
-            ["node", "cookie_converter.mjs", ig_username],
+            command_to_run,
             capture_output=True,
             text=True,
             check=True,
@@ -68,17 +70,23 @@ async def connect_to_instagram(data: ConnectInput):
         # If success, extract the session data
         serialized_session_data = node_output.get("session_data")
 
-        # Save session data and mark cookie as valid
-        campaign_ref.set(
-            {
-                "session_data": serialized_session_data,
-                "cookie_status": "valid",
-            },
-            merge=True,
-        )
+        # 🔐 NEW: Encrypt the session data before saving it
+        encrypted_session_data = encrypt_data(json.dumps(serialized_session_data))
 
-        print("✅ Session data and cookie status saved to Firestore.")
-        return {"status": "success", "message": "Instagram connected successfully."}
+        # Save session data and mark cookie as valid
+        if encrypted_session_data:
+            campaign_ref.set(
+                {
+                    "session_data": encrypted_session_data, # <-- Store the encrypted data
+                    "cookie_status": "valid",
+                },
+                merge=True,
+            )
+            print("✅ Session data and cookie status saved to Firestore.")
+            return {"status": "success", "message": "Instagram connected successfully."}
+        else:
+            # Handle the error from the encryption function
+            return {"status": "error", "message": "Failed to encrypt session data."}
 
     except Exception as e:
         print(f"❌ Error during connection: {str(e)}")
