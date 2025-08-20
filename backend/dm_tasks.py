@@ -11,7 +11,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 import os
 from plan_limits import get_plan_limits
-
+from email_notifier import send_cookie_invalid_email
 from dotenv import load_dotenv # ⬅️ ADD THIS IMPORT
 
 # ⬅️ ADD THIS LINE
@@ -362,7 +362,7 @@ def check_replies_inbox_task():
                 print(f"[INFO] Calling Node.js script for campaign: {campaign_id}")
 
                 try:
-                     # 🔹 New: Decrypt session data
+                    # 🔹 New: Decrypt session data
                     encrypted_session_data = campaign_data.get("session_data")
                     if not encrypted_session_data:
                         print(f"[ERROR] ❌ No session data found for campaign: {campaign_id}. Skipping.")
@@ -391,8 +391,18 @@ def check_replies_inbox_task():
                             print(f"[NODE_STDOUT]: {response_data}")
 
                             if response_data.get('status') == 'error':
-                                print(f"[ERROR] ❌ Node.js script reported an error for {campaign_id}: {response_data.get('message')}")
-                                log_event(user_id, campaign_id, "error", f"Failed to check replies: {response_data.get('message')}")
+                                error_message = response_data.get('message', 'Unknown Node.js error.')
+                                print(f"[ERROR] ❌ Node.js script reported an error for {campaign_id}: {error_message}")
+                                log_event(user_id, campaign_id, "error", f"Failed to check replies: {error_message}")
+                                
+                                # 🚨 NEW: Check specifically for an invalid cookie message
+                                if "Session expired" in error_message:
+                                    print(f"      [ACTION] Cookie invalid for campaign {campaign_id}. Updating status and sending email.")
+                                    # Update Firestore to reflect the invalid status
+                                    campaign_ref = db.collection("users").document(user_id).collection("campaigns").document(campaign_id)
+                                    campaign_ref.update({"cookie_status": "invalid", "status": "pending"})
+                                    # Send the notification email to the user
+                                    send_cookie_invalid_email(user_id)
                             else:
                                 # Log success
                                 print(f"[SUCCESS] ✅ Replies checked successfully for {campaign_id}.")
