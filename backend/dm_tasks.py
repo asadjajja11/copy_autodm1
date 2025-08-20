@@ -335,11 +335,13 @@ def check_replies_inbox_task():
                 print(f"[INFO] Calling Node.js script for campaign: {campaign_id}")
 
                 try:
+                    # CRITICAL FIX: The subprocess call must only pass userId and campaignId
                     result = subprocess.run(
                         ['node', 'check_replies_inbox.js', user_id, campaign_id],
                         capture_output=True,
                         text=True,
-                        check=False
+                        check=False,
+                        timeout=180 # 3 minute timeout
                     )
                     
                     if result.stderr:
@@ -354,16 +356,29 @@ def check_replies_inbox_task():
 
                             if response_data.get('status') == 'error':
                                 print(f"[ERROR] ❌ Node.js script reported an error for {campaign_id}: {response_data.get('message')}")
+                                log_event(user_id, campaign_id, "error", f"Failed to check replies: {response_data.get('message')}")
+                            else:
+                                # Log success
+                                print(f"[SUCCESS] ✅ Replies checked successfully for {campaign_id}.")
+                                log_event(user_id, campaign_id, "info", f"Replies checked successfully. Found {response_data.get('new_replies', 0)} new replies.")
+
                         except json.JSONDecodeError:
                             print(f"[ERROR] ❌ Failed to parse JSON output from Node.js script for {campaign_id}")
                             print(f"[ERROR] Node.js script stdout: {json_output}")
+                            log_event(user_id, campaign_id, "error", "Failed to parse Node.js output.")
                     else:
                         print(f"[ERROR] ❌ Node.js script for {campaign_id} returned no output.")
+                        log_event(user_id, campaign_id, "error", "Node.js script returned no output.")
 
                 except FileNotFoundError:
                     print(f"[ERROR] ❌ Node.js script 'check_replies_inbox.js' not found. Please ensure it is in the same directory.")
+                    log_event(user_id, campaign_id, "error", "Node.js script file not found.")
+                except subprocess.TimeoutExpired:
+                    print(f"[ERROR] ❌ Node.js script timed out for campaign {campaign_id}.")
+                    log_event(user_id, campaign_id, "error", "Node.js script timed out.")
                 except Exception as e:
                     print(f"[ERROR] ❌ An unexpected error occurred when calling the Node.js script for {campaign_id}: {e}")
+                    log_event(user_id, campaign_id, "error", f"Subprocess execution failed: {e}")
 
     except Exception as e:
         print(f"[ERROR] An error occurred in check_replies_inbox_task: {e}")

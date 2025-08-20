@@ -1,19 +1,25 @@
 // sendDm.js
-// This script logs into Instagram using serialized session data, then sends a DM.
+// This script loads Instagram session data from cookies, then sends a DM.
 
 import { IgApiClient, IgLoginRequiredError } from 'instagram-private-api';
+import fs from "fs";
 
-// The script now correctly expects four command-line arguments:
-// 1. A JSON string of the serialized session data
-// 2. The sender's Instagram username (for logging purposes)
-// 3. The target recipient's username
-// 4. The message to be sent
+// Arguments:
+// 1. Path to cookies.json (saved from login script) OR raw JSON string
+// 2. Sender's username (logging only)
+// 3. Target recipient username
+// 4. Message to send
 
 const [serializedSessionData, senderUsername, targetUsername, message] = process.argv.slice(2);
 
 if (!serializedSessionData || !senderUsername || !targetUsername || !message) {
-  // Return an error if any of the required arguments are missing.
-  console.log(JSON.stringify({ status: 'error', message: 'Usage: node sendDm.js <session_data_json> <sender_username> <target_username> <message>' }));
+  console.log(
+    JSON.stringify({
+      status: "error",
+      message:
+        "Usage: node sendDm.js <session_data_json_or_file> <sender_username> <target_username> <message>",
+    })
+  );
   process.exit(1);
 }
 
@@ -21,37 +27,58 @@ async function sendDmFromSession(serializedSessionData, senderUsername, targetUs
   const ig = new IgApiClient();
 
   try {
-    const sessionData = JSON.parse(serializedSessionData);
-    await ig.state.deserialize(sessionData);
+    let sessionData;
 
-    // Verify the session is still valid.
-    await ig.account.currentUser();
-    console.log(`✅ Session is valid. Sending DM from ${senderUsername} to ${targetUsername}...`);
-
-    // Get the user ID of the target recipient.
-    const userId = await ig.user.getIdByUsername(targetUsername);
-
-    // Send the DM to the correct user ID with the correct message.
-    await ig.entity.directThread([userId.toString()]).broadcastText(message);
-    
-    // On success, print a JSON success message to stdout.
-    console.log(JSON.stringify({ status: 'success', message: 'DM sent successfully.' }));
-
-  } catch (err) {
-    let errorMessage;
-    
-    // Check for a specific "login required" error.
-    if (err instanceof IgLoginRequiredError) {
-      errorMessage = "Session expired. A new login is required.";
+    // 1️⃣ Load session JSON
+    if (fs.existsSync(serializedSessionData)) {
+      // If it's a file path
+      sessionData = JSON.parse(fs.readFileSync(serializedSessionData, "utf-8"));
     } else {
-      errorMessage = `An error occurred during DM sending: ${err.message || 'unknown error'}`;
+      // Otherwise parse raw JSON string
+      sessionData = JSON.parse(serializedSessionData);
     }
 
-    // On failure, print a JSON error message to stdout.
-    console.log(JSON.stringify({ status: 'error', message: errorMessage }));
+    // 2️⃣ If cookies are stringified, parse them
+    if (typeof sessionData.cookies === "string") {
+      sessionData.cookies = JSON.parse(sessionData.cookies);
+    }
+
+    // 3️⃣ Restore IG state
+    await ig.state.deserialize(sessionData);
+
+    // Optional: reset device fingerprint (prevents invalid session issues)
+    if (sessionData.deviceString) ig.state.deviceString = sessionData.deviceString;
+    if (sessionData.uuid) ig.state.uuid = sessionData.uuid;
+    if (sessionData.deviceId) ig.state.deviceId = sessionData.deviceId;
+    if (sessionData.phoneId) ig.state.phoneId = sessionData.phoneId;
+
+    // 4️⃣ Validate session
+    const me = await ig.account.currentUser();
+    console.error(`✅ Logged in as: ${me.username}`);
+    console.error(`📩 Sending DM from ${senderUsername} to ${targetUsername}...`);
+
+    // 5️⃣ Get recipient userId
+    const userId = await ig.user.getIdByUsername(targetUsername);
+    if (!userId) throw new Error(`Could not resolve username: ${targetUsername}`);
+
+    // 6️⃣ Send message
+    await ig.entity.directThread([userId.toString()]).broadcastText(message);
+
+    console.log(JSON.stringify({ status: "success", message: "DM sent successfully." }));
+  } catch (err) {
+    let errorMessage;
+
+    if (err instanceof IgLoginRequiredError) {
+      errorMessage = "❌ Session expired. Please log in again.";
+    } else {
+      errorMessage = `❌ Error: ${err.message || "unknown error"}`;
+    }
+
+    console.error(errorMessage);
+    console.log(JSON.stringify({ status: "error", message: errorMessage }));
     process.exit(1);
   }
 }
 
-// Call the main function.
+// Run main
 sendDmFromSession(serializedSessionData, senderUsername, targetUsername, message);

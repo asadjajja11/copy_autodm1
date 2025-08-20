@@ -17,6 +17,7 @@ const CreateCampaignModal = ({ isOpen, onClose, onSubmit, user }) => {
   const [formData, setFormData] = useState({
     name: '',
     message: '',
+    instagramUsername: '',
     useDefaultMessage: false,
     file: null,
     columns: {
@@ -206,6 +207,7 @@ const CreateCampaignModal = ({ isOpen, onClose, onSubmit, user }) => {
     apiFormData.append('user_id', user.uid);
     apiFormData.append('campaign_id', formData.name);
     apiFormData.append('file', formData.file);
+    apiFormData.append('ig_username', formData.instagramUsername); 
     apiFormData.append('columns', JSON.stringify({
       username: formData.columns.username,
       message: formData.columns.message || ""
@@ -265,6 +267,25 @@ const CreateCampaignModal = ({ isOpen, onClose, onSubmit, user }) => {
       </div>
 
 
+      <div className="space-y-2">
+        <Label htmlFor="instagramUsername">Your Instagram Username</Label>
+        <Input
+          id="instagramUsername"
+          name="instagramUsername"
+          type="text"
+          placeholder="@your_instagram_handle"
+          value={formData.instagramUsername}
+          onChange={handleInputChange}
+          className={`h-12 ${errors.instagramUsername ? 'border-destructive' : ''}`}
+        />
+        {errors.instagramUsername && (
+          <p className="text-sm text-destructive">{errors.instagramUsername}</p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          The account you will use to send the DMs.
+        </p>
+      </div>
+      {/* --- END OF BLOCK TO ADD --- */}
 
 
 

@@ -86,7 +86,6 @@ async function checkReplies() {
         .filter(Boolean)
     );
 
-
     // 3) IG login using session_data
     const ig = new IgApiClient();
     await loginWithSessionData(ig, campData.session_data);

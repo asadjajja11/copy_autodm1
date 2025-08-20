@@ -32,61 +32,80 @@ def log_event(user_id: str, campaign_id: str, level: str, message: str):
         print(f"[ERROR] Failed to log event: {log_err}")
 
 def check_all_campaigns_for_replies():
+    """
+    Checks for new replies for all active campaigns using a Node.js script.
+    This function has been updated to pass all required arguments to the Node.js script.
+    """
     print("[TASK] Starting check for all campaigns...")
-    users_ref = db.collection('users')
+    users_ref = db.collection("users")
     
-    for user_doc in users_ref.stream():
-        user_id = user_doc.id
-        print(f"\n[INFO] Processing campaigns for User: {user_id}")
+    # This query fetches all campaigns from all users that have a 'valid' cookie status
+    campaigns_with_valid_cookies = db.collection_group('campaigns').where('cookie_status', '==', 'valid').stream()
+
+    for campaign_doc in campaigns_with_valid_cookies:
+        campaign_data = campaign_doc.to_dict()
+        campaign_id = campaign_doc.id
         
-        campaigns_ref = users_ref.document(user_id).collection('campaigns')
+        # Extract the user ID from the document reference path
+        user_id = campaign_doc.reference.parent.parent.id
         
-        for campaign_doc in campaigns_ref.stream():
-            campaign_id = campaign_doc.id
-            campaign_data = campaign_doc.to_dict()
+        # Ensure the session data and username are present
+        session_data = campaign_data.get("session_data")
+        ig_account_name = campaign_data.get("ig_username")
+        
+        if not session_data or not ig_account_name:
+            print(f"[WARN] Skipping campaign {campaign_id}: Missing session data or Instagram account name.")
+            continue
             
-            if campaign_data.get("status") == "paused":
-                print(f"⏸️ Skipping paused campaign: {campaign_id}")
-                continue
+        print(f"\n[INFO] Checking campaign {campaign_id} for user {user_id}...")
+        
+        # Serialize the session data to a JSON string
+        session_data_str = json.dumps(session_data)
 
-            # Make sure session_data exists before calling Node
-            if not campaign_data.get("session_data"):
-                print(f"[WARN] No session_data found for campaign: {campaign_id}")
-                log_event(user_id, campaign_id, "WARN", "No session_data found, skipping reply check.")
-                continue
+        try:
+            # 💡 CRITICAL FIX: Pass the ig_account_name as the fourth argument
+            result = subprocess.run(
+                [
+                    "node",
+                    "check_replies_inbox.js",
+                    str(user_id),
+                    str(campaign_id),
+                    str(ig_account_name),  # NEW: The sender's username
+                    session_data_str
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=180 # 3 minute timeout
+            )
+            
+            # Print Node.js script output for debugging
+            print(f"Node.js STDOUT:\n{result.stdout.strip()}")
+            if result.stderr:
+                print(f"Node.js STDERR:\n{result.stderr.strip()}")
 
-            print(f"[INFO] Calling Node.js script for campaign: {campaign_id}")
-            try:
-                result = subprocess.run(
-                    ["node", "check_replies_inbox.js", user_id, campaign_id],
-                    capture_output=True,
-                    text=True,
-                    timeout=120
-                )
+            # Log the result of the Node.js script
+            node_output_lines = result.stdout.strip().splitlines()
+            if node_output_lines:
+                try:
+                    final_line = node_output_lines[-1]
+                    node_output = json.loads(final_line)
+                    if node_output.get("status") == "success":
+                        print(f"[INFO] ✅ Successfully checked replies for campaign {campaign_id}.")
+                    else:
+                        error_message = node_output.get("message", "Unknown error.")
+                        print(f"[ERROR] ❌ Node.js script failed for {campaign_id}: {error_message}")
+                        log_event(user_id, campaign_id, "ERROR", f"Failed to check replies: {error_message}")
+                except json.JSONDecodeError as e:
+                    print(f"[ERROR] ❌ Failed to parse JSON from Node.js script for {campaign_id}: {e}")
+                    log_event(user_id, campaign_id, "ERROR", f"Failed to parse Node.js output: {result.stdout.strip()}")
 
-                print(f"[NODE_STDOUT]:\n{result.stdout.strip()}")
-
-                node_output_lines = result.stdout.strip().split('\n')
-                if node_output_lines:
-                    try:
-                        final_line = node_output_lines[-1]
-                        node_output = json.loads(final_line)
-                        if node_output.get("status") == "success":
-                            print(f"[INFO] ✅ Successfully checked replies for campaign {campaign_id}.")
-                        else:
-                            error_message = node_output.get("message", "Unknown error.")
-                            print(f"[ERROR] ❌ Node.js script failed for {campaign_id}: {error_message}")
-                            log_event(user_id, campaign_id, "ERROR", f"Failed to check replies: {error_message}")
-                    except json.JSONDecodeError as e:
-                        print(f"[ERROR] ❌ Failed to parse JSON from Node.js script for {campaign_id}: {e}")
-                        log_event(user_id, campaign_id, "ERROR", f"Failed to parse Node.js output: {result.stdout.strip()}")
-
-            except subprocess.TimeoutExpired:
-                print(f"[ERROR] ❌ Node.js script timed out for campaign {campaign_id}.")
-                log_event(user_id, campaign_id, "ERROR", "Node.js script timed out.")
-            except Exception as e:
-                print(f"[ERROR] ❌ Unexpected error: {e}")
-                log_event(user_id, campaign_id, "ERROR", f"Subprocess error: {e}")
+        except subprocess.TimeoutExpired:
+            print(f"[ERROR] ❌ Node.js script timed out for campaign {campaign_id}.")
+            log_event(user_id, campaign_id, "ERROR", "Node.js script timed out.")
+        except Exception as e:
+            print(f"[ERROR] ❌ Unexpected error: {e}")
+            log_event(user_id, campaign_id, "ERROR", f"Subprocess error: {e}")
 
     print("\n[TASK] Finished checking all campaigns.")
 

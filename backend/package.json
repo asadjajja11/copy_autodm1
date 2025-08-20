@@ -12,6 +12,7 @@
   "license": "ISC",
   "dependencies": {
     "firebase-admin": "^13.4.0",
-    "instagram-private-api": "^1.46.1"
+    "instagram-private-api": "^1.46.1",
+    "playwright": "^1.54.2"
   }
 }

@@ -11,11 +11,11 @@ import Sidebar from './components/dashboard/Sidebar';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
-import InstagramLogin from './components/dashboard/InstagramLogin';
+// import InstagramLogin from './components/dashboard/InstagramLogin';
 function App() {
   const [currentView, setCurrentView] = useState('landing'); // 'landing', 'dashboard', 'email-verification'
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'lead-generation', 'profile'
-  const [pendingInstagramCampaignId, setPendingInstagramCampaignId] = useState(null);
+  // const [pendingInstagramCampaignId, setPendingInstagramCampaignId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
@@ -142,11 +142,45 @@ function App() {
       console.error("Error signing out:", error);
     }
   };
-  const handleConnectInstagramRequest = (campaignId) => {
-    setPendingInstagramCampaignId(campaignId);
-    setCurrentView('instagram-login'); // Switch to the new view
-  };
+  // const handleConnectInstagramRequest = (campaignId) => {
+  //   setPendingInstagramCampaignId(campaignId);
+  //   setCurrentView('instagram-login'); // Switch to the new view
+  // };
+  // In App.jsx, after your handleSignOut function
 
+  const handleConnectInstagram = async (campaignId) => {
+    if (!user) {
+      alert("You must be logged in to connect an account.");
+      return;
+    }
+
+    // Find the specific campaign to show its name in the alert
+    // This requires passing `campaigns` to App, which is complex.
+    // Let's keep it simple.
+    alert("A new browser window will open for you to log into Instagram. Please complete the login and any 2FA checks there.");
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/instagram/connect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user.uid,
+          campaign_id: campaignId
+        }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success') {
+        throw new Error(result.message || "Failed to connect to Instagram.");
+      }
+
+      alert("Successfully connected Instagram account! The dashboard will update shortly.");
+      // The onSnapshot listener will handle the UI update automatically.
+
+    } catch (error) {
+      alert(`Connection Error: ${error.message}`);
+    }
+  };
   const handleBackToSignup = () => {
     setCurrentView('landing');
     setAuthMode('signup');
@@ -168,9 +202,9 @@ function App() {
       user: user,
       userPlan: userPlan,
       onUpgradePlan: handleUpgradePlan,
-      onConnectInstagram: handleConnectInstagramRequest
+      onConnectInstagram: handleConnectInstagram
     };
-  
+
     switch (activeTab) {
       case 'dashboard':
         return <Dashboard {...propsToPass} onSignOut={handleSignOut} />;
@@ -211,13 +245,13 @@ function App() {
         <PricingPage onBack={handleBackToDashboard} />
       )}
 
-      {currentView === 'instagram-login' && (
+      {/* {currentView === 'instagram-login' && (
         <InstagramLogin
           campaignId={pendingInstagramCampaignId}
           onSuccess={() => setCurrentView('dashboard')} // Go back on success
           onBack={() => setCurrentView('dashboard')}    // Go back if user clicks "Back"
         />
-      )}
+      )} */}
 
       {currentView === 'dashboard' && (
         <div className="min-h-screen bg-background flex">

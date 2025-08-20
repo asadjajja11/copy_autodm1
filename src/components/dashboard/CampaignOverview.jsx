@@ -230,44 +230,74 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
     }
   };
 
-  const handleConnectInstagram = (campaignId) => {
-    setPendingInstagramCampaignId(campaignId);
-    setShowInstagramDialog(true);
-  };
-  const confirmInstagramConnect = async () => {
-    if (!user || !pendingInstagramCampaignId) {
-      setShowInstagramDialog(false);
-      return;
-    }
+  // const handleConnectInstagram = async (campaignId) => {
+  //   if (!user) {
+  //     alert("Error: You must be logged in.");
+  //     return;
+  //   }
 
-    const campaignId = pendingInstagramCampaignId;
-    setConnectingCampaignId(campaignId);
-    setShowInstagramDialog(false);
+  //   setConnectingCampaignId(campaignId);
+  //   alert("A new browser window will open for you to log into Instagram. Please complete the login there.");
 
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/instagram/connect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: user.uid,
-          campaign_id: campaignId,
-        }),
-      });
+  //   try {
+  //     // This body is now simpler, as the backend doesn't need username/password
+  //     const response = await fetch(`${import.meta.env.VITE_API_URL}/api/instagram/connect`, {
+  //       method: 'POST',
+  //       headers: { 'Content-Type': 'application/json' },
+  //       body: JSON.stringify({
+  //         user_id: user.uid,
+  //         campaign_id: campaignId,
+  //       }),
+  //     });
 
-      const result = await response.json();
+  //     const result = await response.json();
+  //     if (!response.ok || result.status !== 'success') {
+  //       throw new Error(result.message || "Failed to connect to Instagram.");
+  //     }
 
-      if (!response.ok || result.status !== 'success') {
-        throw new Error(result.message || "Failed to connect to Instagram.");
-      }
+  //     alert(`Successfully connected Instagram account!`);
+  //     // The onSnapshot listener will handle the UI update automatically.
 
-      alert(`Successfully connected Instagram account: ${result.username}`);
-    } catch (error) {
-      alert(`Connection Error: ${error.message}`);
-    } finally {
-      setConnectingCampaignId(null);
-      setPendingInstagramCampaignId(null);
-    }
-  };
+  //   } catch (error) {
+  //     alert(`Connection Error: ${error.message}`);
+  //   } finally {
+  //     setConnectingCampaignId(null);
+  //   }
+  // };
+  // const confirmInstagramConnect = async () => {
+  //   if (!user || !pendingInstagramCampaignId) {
+  //     setShowInstagramDialog(false);
+  //     return;
+  //   }
+
+  //   const campaignId = pendingInstagramCampaignId;
+  //   setConnectingCampaignId(campaignId);
+  //   setShowInstagramDialog(false);
+
+  //   try {
+  //     const response = await fetch(`${import.meta.env.VITE_API_URL}/api/instagram/connect`, {
+  //       method: 'POST',
+  //       headers: { 'Content-Type': 'application/json' },
+  //       body: JSON.stringify({
+  //         user_id: user.uid,
+  //         campaign_id: campaignId,
+  //       }),
+  //     });
+
+  //     const result = await response.json();
+
+  //     if (!response.ok || result.status !== 'success') {
+  //       throw new Error(result.message || "Failed to connect to Instagram.");
+  //     }
+
+  //     alert(`Successfully connected Instagram account: ${result.username}`);
+  //   } catch (error) {
+  //     alert(`Connection Error: ${error.message}`);
+  //   } finally {
+  //     setConnectingCampaignId(null);
+  //     setPendingInstagramCampaignId(null);
+  //   }
+  // };
 
 
   const canCreateCampaign = campaigns.length < 4;
@@ -422,7 +452,7 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setPendingInstagramCampaignId(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmInstagramConnect}>Continue</AlertDialogAction>
+            <AlertDialogAction onClick={onConnectInstagram}>Continue</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

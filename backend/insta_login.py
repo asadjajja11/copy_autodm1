@@ -1,4 +1,6 @@
-# insta_login.py (Updated to store session data and cookie status in Firestore)
+# insta_login.py
+# This module handles the connection to Instagram by running a Node.js script
+# to convert cookies and save session data in Firestore.
 
 import json
 import subprocess
@@ -8,66 +10,77 @@ from firebase_admin import firestore
 
 router = APIRouter()
 
-# The Pydantic model now includes the username and password from the frontend
+# Input from frontend only needs user_id and campaign_id
 class ConnectInput(BaseModel):
     user_id: str
     campaign_id: str
-    username: str
-    password: str
 
 @router.post("/instagram/connect")
 async def connect_to_instagram(data: ConnectInput):
     user_id = data.user_id
     campaign_id = data.campaign_id
-    username = data.username
-    password = data.password
-    
+
     db = firestore.client()
-    campaign_ref = db.collection("users").document(user_id).collection("campaigns").document(campaign_id)
+    campaign_ref = (
+        db.collection("users")
+        .document(user_id)
+        .collection("campaigns")
+        .document(campaign_id)
+    )
 
     try:
-        # Use subprocess to run the Node.js script to get the serialized session data.
+        # 🔹 Fetch campaign to get ig_username
+        campaign_doc = campaign_ref.get()
+        if not campaign_doc.exists:
+            return {"status": "error", "message": "Campaign not found."}
+
+        ig_username = campaign_doc.to_dict().get("ig_username")
+        if not ig_username:
+            return {"status": "error", "message": "ig_username missing in campaign."}
+        
+        command_to_run = ["node", "cookie_converter.mjs", ig_username]
+        print(f"\n--- 🐍 PYTHON: About to run command ---")
+        print(command_to_run)
+        # --- END DEBUG BLOCK ---
+
+        # 🔹 Run Node.js script with ig_username argument
         result = subprocess.run(
-            ["node", "insta_login.js", username, password],
+            ["node", "cookie_converter.mjs", ig_username],
             capture_output=True,
             text=True,
-            check=False
+            check=True,
         )
-        
-        # Parse the JSON output from the Node.js script.
-        node_output = json.loads(result.stdout)
-        
-        # Check the status field from the Node.js output.
+            # --- ADD THIS DEBUG BLOCK ---
+        print(f"\n--- 🐍 PYTHON: Subprocess finished ---")
+        print(f"STDOUT from Node:\n---\n{result.stdout}\n---")
+        print(f"STDERR from Node:\n---\n{result.stderr}\n---")
+    # --- END DEBUG BLOCK ---
+
+        # Parse the JSON output from the Node.js script
+        node_output = json.loads(result.stdout.strip())
+
         if node_output.get("status") == "error":
             error_message = node_output.get("message", "Login script failed with an unknown error.")
             print(f"❌ Login script failed: {error_message}")
-            
-            # --- UPDATE: Mark the cookie as invalid in the campaign document ---
             campaign_ref.update({"cookie_status": "invalid"})
-            # --- END UPDATE ---
-            
             return {"status": "error", "message": error_message}
 
-        # If the status is success, extract the session data.
+        # If success, extract the session data
         serialized_session_data = node_output.get("session_data")
-        
-        # Save the serialized session data directly into Firestore.
-        # --- UPDATE: Set cookie_status to 'valid' on successful login ---
-        campaign_ref.set({
-            "session_data": serialized_session_data,
-            "ig_username": username,
-            "cookie_status": "valid"  # New field to track cookie validity
-        }, merge=True)
-        # --- END UPDATE ---
+
+        # Save session data and mark cookie as valid
+        campaign_ref.set(
+            {
+                "session_data": serialized_session_data,
+                "cookie_status": "valid",
+            },
+            merge=True,
+        )
 
         print("✅ Session data and cookie status saved to Firestore.")
         return {"status": "success", "message": "Instagram connected successfully."}
 
     except Exception as e:
         print(f"❌ Error during connection: {str(e)}")
-        
-        # --- UPDATE: Mark the cookie as invalid on any unexpected error ---
         campaign_ref.update({"cookie_status": "invalid"})
-        # --- END UPDATE ---
-        
         return {"status": "error", "message": f"An error occurred: {str(e)}"}
