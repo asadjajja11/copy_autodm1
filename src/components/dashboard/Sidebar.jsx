@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User, BarChart3, MessageSquare, LogOut, Menu, X, Crown, Zap, CreditCard } from 'lucide-react';
-
+import Footer from '../ui/Footer';
 const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradePlan }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -60,8 +60,7 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
   };
 
   const SidebarContent = ({ isMobile = false }) => (
-    <div className={`${isMobile ? 'w-full' : 'w-28'} bg-card border-r border-border flex flex-col ${isMobile ? 'p-6' : 'items-center py-6'} space-y-6`}>
-      {/* User Avatar */}
+    <div className={`${isMobile ? 'w-full' : 'w-28'} bg-card border-r border-border flex flex-col ${isMobile ? 'p-6' : 'items-center py-6'} h-full`}>      {/* User Avatar */}
       <div className={`flex ${isMobile ? 'flex-row items-center space-x-4' : 'flex-col items-center text-center'}`}>
         <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center overflow-hidden flex-shrink-0">
           {user?.photoURL ? (
@@ -143,24 +142,23 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
       {/* Upgrade Button (for non-mobile free users) */}
       {!isMobile && (
         <button
-          onClick={onUpgradePlan}
-          className="w-12 h-12 rounded-xl flex items-center justify-center bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600 transition-all duration-200 shadow-lg"
+          onClick={() => onTabChange('pricing')} // Using onTabChange for consistency
           title="Upgrade Plan"
+          // THE FIX: New classes that remove the background and style the icon directly
+          className="flex items-center justify-center p-3 text-blue-400 hover:text-purple-400 transition-colors"
         >
-          <CreditCard className="w-5 h-5" />
+          <CreditCard className="w-6 h-6" />
         </button>
       )}
 
       {/* Sign Out Button */}
-      <div className={`${isMobile ? 'w-full mt-8' : 'flex-1 flex items-end'}`}>
+      <div className="mt-auto w-full flex justify-center py-4">
         <button
           onClick={onSignOut}
           className={`
-        ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
-        text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200
-      `}
-          title="Sign Out"
-        >
+      ${isMobile ? 'w-full p-3 rounded-xl flex items-center space-x-3' : 'w-12 h-12 rounded-xl flex items-center justify-center'} 
+      text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200`}
+          title="Sign Out">
           <LogOut className="w-5 h-5 flex-shrink-0" />
           {isMobile && <span className="font-medium">Sign Out</span>}
         </button>
@@ -189,7 +187,7 @@ const Sidebar = ({ activeTab, onTabChange, user, userPlan, onSignOut, onUpgradeP
       )}
 
       {/* Desktop Sidebar */}
-      <div className="hidden lg:block w-28">
+      <div className="hidden lg:block w-28 h-screen sticky top-0">
         <SidebarContent isMobile={false} />
       </div>
     </>

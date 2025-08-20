@@ -339,9 +339,9 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
             </div>
 
             <Button
-              onClick={handleCreateCampaignClick} // <-- Use your handler function
-              // We no longer need the 'disabled' prop here, the handler will manage it.
-              className="glow-effect pulse-glow"
+              onClick={handleCreateCampaignClick}
+              // Remove the old classes and add the new one
+              className="animated-border-button"
             >
               <Plus className="w-4 h-4 mr-2" />
               Create Campaign
@@ -371,8 +371,8 @@ const CampaignOverview = ({ userPlan, onUpgradePlan, onRefreshPlan, onConnectIns
                 Create your first campaign to start automating your Instagram DMs
               </p>
               <Button
-                onClick={() => setShowCreateModal(true)}
-                className="glow-effect"
+                onClick={handleCreateCampaignClick} // Use the correct handler for consistency
+                className="animated-border-button"
               >
                 <Plus className="w-4 h-4 mr-2" />
                 Create Your First Campaign

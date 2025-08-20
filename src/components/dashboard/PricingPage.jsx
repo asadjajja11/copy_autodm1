@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Check, Zap, Crown, Users, MessageCircle, BarChart3, Shield, ArrowLeft } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '../../lib/firebase';
-
+import Footer from '../ui/footer';
 const PricingPage = ({ onBack }) => {
   const [user] = useAuthState(auth);
   const [loading, setLoading] = useState(null);
@@ -44,10 +44,7 @@ const PricingPage = ({ onBack }) => {
         '1,500 DMs/month',
         '1,000 Lead Credits/month',
         'Standard Email Support',
-        'Standard, faster proxies',
-        'Advanced Analytics',
-        'Campaign Templates',
-        'Auto-follow up sequences'
+        'Advanced Analytics'
       ],
       limitations: []
     },
@@ -64,12 +61,7 @@ const PricingPage = ({ onBack }) => {
         '5,000 DMs/month',
         '5,000 Lead Credits/month',
         'Priority Support',
-        'Premium, dedicated proxies',
-        'Advanced Analytics & Insights',
-        'Custom Campaign Templates',
-        'Advanced Automation',
-        'A/B Testing',
-        'White-label options'
+        'A/B Testing & Insights'
       ],
       limitations: []
     }
@@ -115,7 +107,7 @@ const PricingPage = ({ onBack }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+    <div className="min-h-screen bg-background text-white aurora-background">
       {/* Header */}
       <div className="container mx-auto px-4 py-8">
         <button
@@ -131,112 +123,95 @@ const PricingPage = ({ onBack }) => {
             Choose Your Plan
           </h1>
           <p className="text-xl text-gray-300 max-w-2xl mx-auto">
-            Scale your Instagram outreach with our powerful automation tools. 
+            Scale your Instagram outreach with our powerful automation tools.
             Start free and upgrade as you grow.
           </p>
         </div>
 
         {/* Pricing Cards */}
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch">
           {plans.map((plan) => {
             const IconComponent = plan.icon;
             return (
-              <div
-                key={plan.id}
-                className={`relative bg-slate-800/50 backdrop-blur-sm rounded-2xl p-8 border transition-all duration-300 hover:scale-105 hover:shadow-2xl ${
-                  plan.popular 
-                    ? 'border-blue-500 shadow-blue-500/20 shadow-xl' 
-                    : 'border-slate-700 hover:border-slate-600'
-                }`}
-              >
+              // --- THIS IS THE FIX ---
+              // 1. A new `relative` container that does NOT have overflow-hidden.
+              //    This is the new "parent" for positioning the label.
+              <div key={plan.id} className="relative pt-4"> {/* pt-4 gives space for the label */}
+
+                {/* 2. The "Most Popular" label is a child of the new container. */}
+                {/*    It is now free to sit on top without being clipped. */}
                 {plan.popular && (
-                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                  <div className="absolute top-0 left-1/2 transform -translate-x-1/2 z-20">
                     <span className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-full text-sm font-semibold">
                       Most Popular
                     </span>
                   </div>
                 )}
 
-                {/* Plan Header */}
-                <div className="text-center mb-8">
-                  <div className={`w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r ${plan.color} flex items-center justify-center`}>
-                    <IconComponent className="w-8 h-8 text-white" />
-                  </div>
-                  <h3 className="text-2xl font-bold mb-2">{plan.name}</h3>
-                  <p className="text-gray-400 mb-4">{plan.description}</p>
-                  <div className="flex items-baseline justify-center gap-1">
-                    <span className="text-4xl font-bold">${plan.price}</span>
-                    <span className="text-gray-400">/{plan.period}</span>
-                  </div>
-                </div>
-
-                {/* Features */}
-                <div className="space-y-4 mb-8">
-                  {plan.features.map((feature, index) => (
-                    <div key={index} className="flex items-center gap-3">
-                      <Check className="w-5 h-5 text-green-400 flex-shrink-0" />
-                      <span className="text-gray-300">{feature}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* CTA Button */}
-                <button
-                  onClick={() => handleChoosePlan(plan.id)}
-                  disabled={loading === plan.id || plan.current}
-                  className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 ${
-                    plan.current
-                      ? 'bg-gray-600 text-gray-300 cursor-not-allowed'
-                      : plan.popular
-                      ? 'bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white shadow-lg hover:shadow-xl'
-                      : 'bg-slate-700 hover:bg-slate-600 text-white'
-                  }`}
+                {/* 3. Your original card is now a sibling, not a parent, of the label. */}
+                {/*    It still has overflow-hidden to contain the animation. */}
+                <div
+                  className={`relative bg-slate-800/50 backdrop-blur-sm rounded-2xl border transition-all duration-300 hover:scale-105 hover:shadow-2xl overflow-hidden h-full ${plan.popular
+                    ? 'border-blue-500 shadow-blue-500/20 shadow-xl'
+                    : 'border-slate-700 hover:border-slate-600'
+                    }`}
                 >
-                  {loading === plan.id ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Processing...
+                  {plan.popular && <div className="bouncing-blob"></div>}
+
+                  <div className="relative z-10 p-8 flex flex-col h-full">
+                    {/* The rest of your card content is completely unchanged */}
+                    {/* Plan Header */}
+                    <div className="text-center mb-8">
+                      <div className={`w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r ${plan.color} flex items-center justify-center`}>
+                        <IconComponent className="w-8 h-8 text-white" />
+                      </div>
+                      <h3 className="text-2xl font-bold mb-2">{plan.name}</h3>
+                      <p className="text-gray-400 mb-4">{plan.description}</p>
+                      <div className="flex items-baseline justify-center gap-1">
+                        <span className="text-4xl font-bold">${plan.price}</span>
+                        <span className="text-gray-400">/{plan.period}</span>
+                      </div>
                     </div>
-                  ) : plan.current ? (
-                    'Current Plan'
-                  ) : (
-                    'Choose Plan'
-                  )}
-                </button>
+
+                    {/* Features - flex-grow pushes the button to the bottom */}
+                    <div className="space-y-4 mb-8 flex-grow">
+                      {plan.features.map((feature, index) => (
+                        <div key={index} className="flex items-center gap-3">
+                          <Check className="w-5 h-5 text-green-400 flex-shrink-0" />
+                          <span className="text-gray-300">{feature}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* CTA Button */}
+                    <button
+                      onClick={() => handleChoosePlan(plan.id)}
+                      disabled={loading === plan.id || plan.current}
+                      className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 ${plan.current
+                        ? 'bg-gray-600 text-gray-300 cursor-not-allowed'
+                        : plan.popular
+                          ? 'bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white shadow-lg hover:shadow-xl'
+                          : 'bg-slate-700 hover:bg-slate-600 text-white'
+                        }`}
+                    >
+                      {loading === plan.id ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                          Processing...
+                        </div>
+                      ) : plan.current ? (
+                        'Current Plan'
+                      ) : (
+                        'Choose Plan'
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             );
           })}
         </div>
 
-        {/* Features Comparison */}
-        <div className="mt-20 max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">Feature Comparison</h2>
-          <div className="bg-slate-800/30 backdrop-blur-sm rounded-2xl p-8 border border-slate-700">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              <div className="text-center">
-                <MessageCircle className="w-12 h-12 text-blue-400 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2">Smart Messaging</h3>
-                <p className="text-gray-400">
-                  Automated DM sequences with personalization and smart timing
-                </p>
-              </div>
-              <div className="text-center">
-                <BarChart3 className="w-12 h-12 text-green-400 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2">Advanced Analytics</h3>
-                <p className="text-gray-400">
-                  Track performance, engagement rates, and ROI across all campaigns
-                </p>
-              </div>
-              <div className="text-center">
-                <Shield className="w-12 h-12 text-purple-400 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2">Safe & Compliant</h3>
-                <p className="text-gray-400">
-                  Built-in safety features and Instagram compliance to protect your account
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* FAQ Section */}
         <div className="mt-20 max-w-3xl mx-auto">
@@ -263,6 +238,7 @@ const PricingPage = ({ onBack }) => {
           </div>
         </div>
       </div>
+      <Footer />
     </div>
   );
 };

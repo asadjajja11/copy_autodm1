@@ -78,24 +78,34 @@
 
 .dark {
   /* Deep navy/charcoal background theme for AutoDM Pro */
-  --background: oklch(0.08 0.02 240); /* Deep navy background */
-  --foreground: oklch(0.95 0.01 240); /* Light text */
-  --card: oklch(0.12 0.02 240); /* Slightly lighter navy for cards */
+  --background: oklch(0.08 0.02 240);
+  /* Deep navy background */
+  --foreground: oklch(0.95 0.01 240);
+  /* Light text */
+  --card: oklch(0.12 0.02 240);
+  /* Slightly lighter navy for cards */
   --card-foreground: oklch(0.95 0.01 240);
   --popover: oklch(0.12 0.02 240);
   --popover-foreground: oklch(0.95 0.01 240);
-  --primary: oklch(0.6 0.15 240); /* Bright blue accent */
+  --primary: oklch(0.6 0.15 240);
+  /* Bright blue accent */
   --primary-foreground: oklch(0.95 0.01 240);
-  --secondary: oklch(0.18 0.02 240); /* Medium navy */
+  --secondary: oklch(0.18 0.02 240);
+  /* Medium navy */
   --secondary-foreground: oklch(0.95 0.01 240);
   --muted: oklch(0.15 0.02 240);
   --muted-foreground: oklch(0.7 0.01 240);
-  --accent: oklch(0.5 0.2 200); /* Cyan accent for highlights */
+  --accent: oklch(0.5 0.2 200);
+  /* Cyan accent for highlights */
   --accent-foreground: oklch(0.95 0.01 240);
-  --destructive: oklch(0.6 0.2 20); /* Red for destructive actions */
-  --border: oklch(0.25 0.02 240); /* Subtle borders */
-  --input: oklch(0.15 0.02 240); /* Input backgrounds */
-  --ring: oklch(0.6 0.15 240); /* Focus rings */
+  --destructive: oklch(0.6 0.2 20);
+  /* Red for destructive actions */
+  --border: oklch(0.25 0.02 240);
+  /* Subtle borders */
+  --input: oklch(0.15 0.02 240);
+  /* Input backgrounds */
+  --ring: oklch(0.6 0.15 240);
+  /* Focus rings */
   --chart-1: oklch(0.6 0.15 240);
   --chart-2: oklch(0.5 0.2 200);
   --chart-3: oklch(0.7 0.15 280);
@@ -115,6 +125,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -126,75 +137,362 @@
   .glow-effect {
     @apply transition-all duration-300 ease-in-out;
   }
-  
+
   .glow-effect:hover {
     box-shadow: 0 0 20px oklch(0.6 0.15 240 / 0.3);
     transform: translateY(-2px);
   }
-  
+
   .card-hover {
     @apply transition-all duration-300 ease-in-out;
   }
-  
+
   .card-hover:hover {
     @apply scale-105;
     box-shadow: 0 10px 30px oklch(0 0 0 / 0.2);
   }
-  
+
   .gradient-text {
     background: linear-gradient(135deg, oklch(0.6 0.15 240), oklch(0.5 0.2 200));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
-  
+
   .glass-effect {
     backdrop-filter: blur(10px);
     background: oklch(0.12 0.02 240 / 0.8);
     border: 1px solid oklch(0.25 0.02 240 / 0.5);
   }
-  
+
   .pulse-glow {
     animation: pulse-glow 2s ease-in-out infinite alternate;
   }
-  
+
   @keyframes pulse-glow {
     from {
       box-shadow: 0 0 10px oklch(0.6 0.15 240 / 0.3);
     }
+
     to {
       box-shadow: 0 0 20px oklch(0.6 0.15 240 / 0.6);
     }
   }
-  
+
   .fade-in {
     animation: fade-in 0.6s ease-out;
   }
-  
+
   @keyframes fade-in {
     from {
       opacity: 0;
       transform: translateY(20px);
     }
+
     to {
       opacity: 1;
       transform: translateY(0);
     }
   }
-  
+
   .slide-in-right {
     animation: slide-in-right 0.5s ease-out;
   }
-  
+
   @keyframes slide-in-right {
     from {
       opacity: 0;
       transform: translateX(30px);
     }
+
     to {
       opacity: 1;
       transform: translateX(0);
     }
   }
+
+  /* 1. The Keyframes for the Aurora Animation */
+  @keyframes aurora-animation {
+    0% {
+      background-position: 0% 50%;
+    }
+
+    50% {
+      background-position: 100% 50%;
+    }
+
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  /* 2. The Main Background Container Class */
+  .aurora-background {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    /* Ensures pseudo-elements stay behind content */
+  }
+
+  /* 3. The Aurora Gradient Itself (as a pseudo-element) */
+  .aurora-background::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+
+    /* A large, multi-color gradient using your theme's primary and accent colors */
+    background-image:
+      radial-gradient(ellipse at 70% 20%, oklch(0.6 0.15 240 / 0.2) 0%, transparent 50%),
+      radial-gradient(ellipse at 30% 80%, oklch(0.5 0.2 200 / 0.2) 0%, transparent 50%);
+
+    background-size: 200% 200%;
+    animation: aurora-animation 15s ease-in-out infinite;
+    z-index: -1;
+    /* Place it behind all content */
+    filter: blur(80px);
+    /* Creates the soft, diffused glow */
+  }
+
+  /* 4. The Container for the Gradient Border Card */
+  .aurora-card {
+    position: relative;
+    padding: 1px;
+    /* The "trick" to make the border visible */
+    border-radius: 1.1rem;
+    /* Slightly larger than the content's border-radius */
+    background: linear-gradient(135deg, oklch(0.25 0.02 240 / 0.3), oklch(0.25 0.02 240 / 0.1));
+    transition: all 0.3s ease;
+  }
+
+  /* 5. The Hover Effect for the Card Border */
+  .aurora-card:hover {
+    background: linear-gradient(135deg, oklch(0.6 0.15 240), oklch(0.5 0.2 200));
+  }
+
+  /* 6. The Inner Content of the Card */
+  .aurora-card-content {
+    background: oklch(0.12 0.02 240);
+    /* Your dark card color */
+    border-radius: 1rem;
+    /* The inner border-radius */
+    width: 100%;
+    height: 100%;
+    /* Ensures content is placed correctly */
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* --- Uiverse-Inspired Bouncing Blob Animation --- */
+
+  /* Keyframes for the blob's movement */
+  @keyframes blob-bounce {
+    0% {
+      transform: translate(-100%, -100%) translate3d(0, 0, 0);
+    }
+
+    25% {
+      transform: translate(-100%, -100%) translate3d(100%, 0, 0);
+    }
+
+    50% {
+      transform: translate(-100%, -100%) translate3d(100%, 100%, 0);
+    }
+
+    75% {
+      transform: translate(-100%, -100%) translate3d(0, 100%, 0);
+    }
+
+    100% {
+      transform: translate(-100%, -100%) translate3d(0, 0, 0);
+    }
+  }
+
+  /* This is the class for the animated blob itself */
+  .bouncing-blob {
+    position: absolute;
+    z-index: 1;
+    /* Sits behind the content */
+    top: 50%;
+    left: 50%;
+    width: 250px;
+    /* Larger for a more subtle effect */
+    height: 250px;
+    border-radius: 50%;
+
+    /* Use your theme's primary and accent colors for a beautiful gradient */
+    background: linear-gradient(135deg,
+        oklch(0.6 0.15 240 / 0.5),
+        /* Primary Blue with opacity */
+        oklch(0.5 0.2 200 / 0.5)
+        /* Accent Cyan with opacity */
+      );
+
+    opacity: 0.7;
+    filter: blur(80px);
+    /* A heavy blur creates the soft glow */
+    animation: blob-bounce 8s infinite ease-in-out;
+  }
+
+
+
+
+
+  /* --- Uiverse-Inspired Animated Card for Active Campaigns --- */
+
+  @keyframes bg-spin {
+    25% {
+      background-position: right 20% bottom 40%;
+    }
+
+    75% {
+      background-position: left 45% top 20%;
+    }
+  }
+
+  @keyframes floating-points {
+    0% {
+      transform: translate(0, 0);
+    }
+
+    95% {
+      opacity: 0;
+    }
+
+    100% {
+      opacity: 0;
+      transform: translateY(200px);
+    }
+
+    /* Simplified transform */
+  }
+
+  /* This is the new container for an ACTIVE campaign card */
+  .active-campaign-card {
+    --border: 1px;
+    --rounded: 0.75rem;
+    /* Matches your 'rounded-xl' */
+    position: relative;
+    padding: var(--border);
+  }
+
+  /* ::before creates the spinning gradient border */
+  .active-campaign-card::before {
+    content: "";
+    z-index: 1;
+    /* Sits behind the content */
+    position: absolute;
+    inset: 0;
+    border-radius: var(--rounded);
+    background-size: 300% 300%;
+    animation: bg-spin 4s linear infinite;
+
+    /* Use your theme's primary and accent colors */
+    background-image: radial-gradient(circle farthest-side at 0 100%, oklch(0.5 0.2 200), transparent),
+      radial-gradient(circle farthest-side at 100% 0, oklch(0.6 0.15 240), transparent),
+      radial-gradient(circle farthest-side at 100% 100%, oklch(0.7 0.15 280), transparent),
+      radial-gradient(circle farthest-side at 0 0, oklch(0.65 0.18 160), transparent);
+  }
+
+  /* This creates the floating points container */
+  .points_wrapper {
+    position: absolute;
+    overflow: hidden;
+    inset: var(--border);
+    /* Fills the container, inside the border */
+    border-radius: calc(var(--rounded) - 1px);
+    pointer-events: none;
+    z-index: 2;
+    /* Sits on top of the border, behind the content */
+  }
+
+  .points_wrapper .point {
+    position: absolute;
+    top: -8px;
+    width: 3px;
+    height: 3px;
+    background-color: oklch(0.6 0.15 240 / 0.5);
+    /* Semi-transparent primary color */
+    border-radius: 9999px;
+    animation: floating-points infinite ease-in-out;
+  }
+
+  /* Animation delays for the points */
+  .points_wrapper .point:nth-child(1) {
+    left: 10%;
+    animation-duration: 2.35s;
+    animation-delay: 0.2s;
+  }
+
+  .points_wrapper .point:nth-child(2) {
+    left: 30%;
+    animation-duration: 2.5s;
+    animation-delay: 0.5s;
+  }
+
+  .points_wrapper .point:nth-child(3) {
+    left: 25%;
+    animation-duration: 2.2s;
+    animation-delay: 0.1s;
+  }
+
+  .points_wrapper .point:nth-child(4) {
+    left: 44%;
+    animation-duration: 2.05s;
+  }
+
+  .points_wrapper .point:nth-child(5) {
+    left: 50%;
+    animation-duration: 1.9s;
+  }
+
+  .points_wrapper .point:nth-child(6) {
+    left: 75%;
+    animation-duration: 1.5s;
+    animation-delay: 1.5s;
+  }
+
+  .points_wrapper .point:nth-child(7) {
+    left: 88%;
+    animation-duration: 2.2s;
+    animation-delay: 0.2s;
+  }
+
+  .points_wrapper .point:nth-child(8) {
+    left: 58%;
+    animation-duration: 2.25s;
+    animation-delay: 0.2s;
+  }
+
+  .points_wrapper .point:nth-child(9) {
+    left: 98%;
+    animation-duration: 2.6s;
+    animation-delay: 0.1s;
+  }
+
+  .points_wrapper .point:nth-child(10) {
+    left: 65%;
+    animation-duration: 2.5s;
+    animation-delay: 0.2s;
+  }
+
+
+/* ... your other classes like .glass-effect, .pulse-glow, etc. ... */
+
+.animated-border-button {
+  @apply px-6 py-2 bg-transparent border-2 rounded-full font-semibold;
+  @apply text-foreground border-primary; /* Default state: white text, primary blue border */
+  @apply transition-all duration-300 ease-in-out; /* Smooth transition */
 }
 
+.animated-border-button:hover:not(:disabled) {
+  @apply scale-105; /* Slightly grow the button on hover */
+  border-color: oklch(var(--accent)); /* Change border to your accent color (cyan) */
+  box-shadow: 0 0 25px oklch(var(--accent) / 0.5); /* Add a cyan glow */
+  color: oklch(var(--accent)); /* Make the text cyan to match */
+}
+
+/* Style for when the button is disabled */
+.animated-border-button:disabled {
+  @apply border-muted text-muted-foreground opacity-50 cursor-not-allowed;
+}
+}
